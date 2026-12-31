@@ -31,9 +31,9 @@ npm run icons     # regenerate app icons from public/icon.svg
 
 ## Recipes and plans
 
-Recipes, their pictures and plans are personal data, so they are kept out of git. **Import files** on the Recipes and Collections pages loads them from JSON files, one or several at once. Library files for development go in `data/`, which git ignores.
+Recipes, their pictures and plans are personal data, so they are kept out of git. **Import files**, under ⋮ on the Recipes and Collections pages, loads them from JSON files, one or several at once. Library files for development go in `data/`, which git ignores.
 
-Exports are JSON files in the same format, with everything they need inside:
+Exports are JSON files in the same format, with everything they need inside. They are under ⋮ too:
 
 - **Export** on a recipe's page: the recipe, its picture and the ingredients it uses (`recipe-bean-chili.json`).
 - **Export** on a plan's page: the plan and every recipe it needs (`plan-quick-week.json`).
@@ -123,7 +123,7 @@ Weeks and shopping lists come after that, with a question of their own, so peopl
 
 Meals and items follow their recipes and ingredients when those have another id or name here (`src/domain/weekImport.ts`). When a week needs a recipe that is not here because its plan was left out, the recipe is added too. An import is all or nothing.
 
-**Save week as plan** on the Week page saves the week on screen in "Saved", with its typed meals and servings. Using a plan replaces the breakfasts, lunches and dinners that it has too, after a warning. Its other meals are added to those of the day, except ones that are already there.
+The bookmark on the Week page saves the week on screen in "Saved", with its typed meals and servings. **Plans** on the Week page shows all plans, to use one for that week. Using a plan replaces the breakfasts, lunches and dinners that it has too, after a warning. Its other meals are added to those of the day, except ones that are already there.
 
 ### Collections
 
@@ -150,13 +150,15 @@ A recipe's tags are free text, such as "Main", "Chicken" or "No Meat". Every wor
 
 ## Ingredients
 
-In `src/domain`, `scaleLine.ts` writes a line for other servings, with the units of the shopping list. `parseLine.ts` reads a typed line into an ingredient's name, an amount, the same amount in another way, and the preparation. `shop.ts` reads what the preparation means in the shop. `units.ts` has the one table of units. `ingredientIndex.ts` finds the name in the ingredient list, also by its other names. A line that fits nothing is marked, and people pick or add its ingredient. The Ingredients page renames, merges and deletes them, and holds their store section and whether they are staples.
+In `src/domain`, `scaleLine.ts` writes a line for other servings, with the units of the shopping list. `parseLine.ts` reads a typed line into an ingredient's name, an amount, the same amount in another way, and the preparation. `shop.ts` reads what the preparation means in the shop. `units.ts` has the one table of units. `ingredientIndex.ts` finds the name in the ingredient list, also by its other names. A line that fits nothing is marked, and people pick or add its ingredient. An ingredient's page, from **Ingredients** under ⋮ on the Recipes page, renames, merges and deletes it, and holds its store section and whether it is a staple.
 
 ## Shopping list
 
 The list adds up what each week's recipes need, scaled to each meal's servings, and is worked out each time it is shown (`src/domain/shoppingList.ts`). Only decisions are stored: a purchase says how much of an item was bought in a week, or that it was taken off. An item is ticked while its purchase covers what is needed now, so it opens again when more is needed, and undoing that change brings the tick back. Each week has its own list, and past weeks are not shown. `needs.ts` says what each recipe needs of an ingredient, and `totals.ts` which units add up. A line without an ingredient is listed as typed.
 
 Items are grouped by store section, in the order of `SECTIONS` in `src/domain/sections.ts`. The first rule there that fits a new ingredient's name decides, and "Store section" in an opened item overrules it from then on. Typed items join the first week on the list.
+
+A ticked item moves to "In the cart", folded away below its list. The trash icon there takes everything in it off the list.
 
 The arrow on an item opens the recipes that use it, their substitutions, the same amount in another way when every recipe gives one, and the amount in metric or US units. These come from the recipes and meals as they are now.
 

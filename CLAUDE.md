@@ -21,18 +21,32 @@ Use these in code, in the app and in commits. A plan is not a "playbook", and a 
 - **Collection**: holds recipes and plans. Each of those is in exactly one.
 - **Saved**: the collection that is always there. It can't be renamed or deleted. New recipes start in it, and weeks saved as a plan always go there.
 
+## Design
+
+The user likes it minimalist: icons rather than words, few taps for what is done often, and the same thing at the same place on every page.
+
+- Every page starts with `TopBar`: the back arrow on the left, then the page's own actions, and ⋮ (`MoreMenu`) on the right for what is needed less often. A pencil means edit. Every sheet closes with ✕. On a recipe's page the name is below the picture.
+- These stay words: the three tabs, "Plans", "Use", "Save", and the answers and choices where a mistake costs something: Overwrite, Replace, Keep mine, Merge, Move, Delete.
+- An icon without words is an `IconButton`. Its label says what it does and to what, such as "Add lunch on Tuesday". It is about 44 px, and the focus ring and the contrast have to stay visible. A page without a title on screen still has an `h1` with the class `spoken`.
+- Icons come from Lucide. Only the ones in use are copied into `src/ui/icons.ts`, named by what they mean here. Breakfast is an egg, lunch a hamburger, dinner a fork and knife, and "other" a plus: the user chose them. The licence is in `public/icon-licenses.txt`, and has to stay.
+- Plans show as large cards with their pictures, title and meals, not as a compact list. The user likes seeing them.
+- A tap on a meal opens its recipe. ⋮ opens what can be changed about the meal, with a small map of the week to move it.
+- What was just done is said with `say`, for a moment. It isn't a question and needs no tap.
+
 ## Decisions about the app
 
 **Weeks and meals**
 - A day has at most one breakfast, lunch and dinner, none of them required, and any number of "other" meals: desserts, sides, or something separate for a guest.
-- A meal is a recipe or plain text. Moving one has to stay easy. Moving to a taken place swaps the two, and "other" makes room.
+- A meal is a recipe or plain text. Moving one has to stay easy, by dragging or with the map in its sheet. Moving to a taken place swaps the two, and "other" makes room.
 - A plan can use recipes from any collection. Using a plan asks before it replaces meals, and adds its "other" meals to those of the day.
-- Servings on the recipe page only change what is shown, wherever it was opened from. That is the user's choice. A meal's servings are changed in the meal's sheet.
+- Servings on the recipe page only change what is shown, and what "Add to week" there adds. They never change the recipe or a meal that is already planned, wherever the page was opened from. That is the user's choice. A meal's servings are changed in the meal's sheet.
 - Deleting a recipe keeps the meals that used it. They show its last name. Deleting a plan keeps its recipes and the weeks filled from it.
 
 **Shopping list**
 - It follows the meals by itself and adds up over recipes. Each week has its own list. Past weeks are not shown.
 - A row has an arrow, the name, the amount and, on the right, the checkbox. The arrow opens the recipes that use the item, their substitutions and the amount in other units.
+- A ticked item moves to "In the cart", folded away below its list. It waits a moment first, so that rows don't move under a finger that ticks several (`src/ui/cart.ts`). Each list has its own cart, with a trash icon that takes what is in it off the list.
+- The progress, such as "7 / 30", counts all items of a list, also typed ones and staples.
 - Staples are listed apart and without an amount. By default those are salt, pepper and oil of no particular kind. Olive oil and other named oils are not staples.
 - A tick means "I bought this much". It goes when more is needed, and comes back when that change is undone. The same is true of items that were taken off.
 - Packages count by their total size: two 15-ounce cans are 30 ounces.
