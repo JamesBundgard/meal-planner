@@ -123,7 +123,7 @@ Weeks and shopping lists come after that, with a question of their own, so peopl
 
 Meals and items follow their recipes and ingredients when those have another id or name here (`src/domain/weekImport.ts`). When a week needs a recipe that is not here because its plan was left out, the recipe is added too. An import is all or nothing.
 
-The bookmark on the Week page saves the week on screen in "Saved", with its typed meals and servings. **Plans** on the Week page shows all plans, to use one for that week. Using a plan replaces the breakfasts, lunches and dinners that it has too, after a warning. Its other meals are added to those of the day, except ones that are already there.
+The bookmark on the Week page saves the week on screen in "Saved", with its typed meals and servings. **Plans** on the Week page shows the collections with their plans, to use one for that week. Using a plan replaces the breakfasts, lunches and dinners that it has too, after a warning. Its other meals are added to those of the day, except ones that are already there.
 
 ### Collections
 

@@ -4,7 +4,7 @@ A web app (PWA) for planning the week's meals and shopping for them from one lis
 
 ## Goal and limits
 
-- Phone first, and usable on a desktop. Check every page change at 390 and 1280 px wide: nothing may run off the screen.
+- Phone first, and usable on a desktop. Check every page change at 360 x 780, the size of the user's phone, and at 1280 px wide: nothing may run off the screen.
 - One user, no accounts, no backend. All data stays in the browser, and leaves it only through an export.
 - The app is hosted on GitHub Pages, under `/<repository>/`. `.github/workflows/deploy.yml` publishes every push to `main`, so **don't push unless the user asks**. The repository is public: that goes for commit messages and tests too. Push only `main`, by name: other local branches are private.
 - Recipes, plans and pictures are personal. They never go in git, also not as examples or test data: make something up. `data/` is ignored and holds the user's files. Don't change those that are there.
@@ -29,7 +29,9 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 - These stay words: the three tabs, "Plans", "Use", "Save", and the answers and choices where a mistake costs something: Overwrite, Replace, Keep mine, Merge, Move, Delete.
 - An icon without words is an `IconButton`. Its label says what it does and to what, such as "Add lunch on Tuesday". It is about 44 px, and the focus ring and the contrast have to stay visible. A page without a title on screen still has an `h1` with the class `spoken`.
 - Icons come from Lucide. Only the ones in use are copied into `src/ui/icons.ts`, named by what they mean here. Breakfast is an egg, lunch a hamburger, dinner a fork and knife, and "other" a plus: the user chose them. The licence is in `public/icon-licenses.txt`, and has to stay.
-- Plans show as large cards with their pictures, title and meals, not as a compact list. The user likes seeing them.
+- Monday to Friday with only a dinner each fit on the user's phone without scrolling, also when all names take two lines. So there are no lines between the days. Measure it when you change the Week page.
+- The "Plans" page starts with folded collections: the user wants to choose a collection first, and then a plan. Plans show as large cards with their pictures, title and meals, not as a compact list. The user likes seeing them.
+- What folds has a `FoldButton` above it.
 - A tap on a meal opens its recipe. ⋮ opens what can be changed about the meal, with a small map of the week to move it.
 - What was just done is said with `say`, for a moment. It isn't a question and needs no tap.
 

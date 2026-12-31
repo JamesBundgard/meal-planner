@@ -11,6 +11,7 @@ import { useRouter } from 'vue-router'
 import { SAVED } from '../../domain/collection'
 import CollectionSheet from '../components/CollectionSheet.vue'
 import ExportSheet from '../components/ExportSheet.vue'
+import FoldButton from '../components/FoldButton.vue'
 import IconButton from '../components/IconButton.vue'
 import MenuItem from '../components/MenuItem.vue'
 import MoreMenu from '../components/MoreMenu.vue'
@@ -38,8 +39,8 @@ const remove = () => act(async () => {
   returnTo(router, '/collections')
 })
 
-function fold(part: string, event: Event) {
-  if ((event.target as HTMLDetailsElement).open) folded.delete(part)
+function fold(part: string, isOpen: boolean) {
+  if (isOpen) folded.delete(part)
   else folded.add(part)
 }
 </script>
@@ -55,18 +56,20 @@ function fold(part: string, event: Event) {
     </template>
   </TopBar>
   <template v-if="content">
-    <details :open="!folded.has(`${id} plans`)" @toggle="fold(`${id} plans`, $event)">
-      <summary><h2>Plans</h2><small>{{ content.plans.length }}</small></summary>
-      <ul v-if="content.plans.length" class="cards">
+    <section class="part">
+      <h2><FoldButton :model-value="!folded.has(`${id} plans`)" :count="content.plans.length" @update:model-value="fold(`${id} plans`, $event)">Plans</FoldButton></h2>
+      <template v-if="folded.has(`${id} plans`)" />
+      <ul v-else-if="content.plans.length" class="cards">
         <li v-for="plan in content.plans" :key="plan.id">
           <PlanCard :plan="plan" :names="names" :to="`/plans/${plan.id}`" />
         </li>
       </ul>
       <p v-else class="empty">{{ id === SAVED.id ? 'No plans yet. Weeks that you save as a plan come here.' : 'No plans yet. Open a plan to move it here.' }}</p>
-    </details>
-    <details :open="!folded.has(`${id} recipes`)" @toggle="fold(`${id} recipes`, $event)">
-      <summary><h2>Recipes</h2><small>{{ content.recipes.length }}</small></summary>
-      <template v-if="content.recipes.length">
+    </section>
+    <section class="part">
+      <h2><FoldButton :model-value="!folded.has(`${id} recipes`)" :count="content.recipes.length" @update:model-value="fold(`${id} recipes`, $event)">Recipes</FoldButton></h2>
+      <template v-if="folded.has(`${id} recipes`)" />
+      <template v-else-if="content.recipes.length">
         <RouterLink class="back" :to="{ path: '/recipes', query: { collection: id } }">Search these recipes ›</RouterLink>
         <ul>
           <li v-for="recipe in content.recipes" :key="recipe.id">
@@ -78,19 +81,9 @@ function fold(part: string, event: Event) {
         </ul>
       </template>
       <p v-else class="empty">{{ id === SAVED.id ? 'No recipes yet. Recipes that you add come here.' : 'No recipes yet. Edit a recipe to move it here.' }}</p>
-    </details>
+    </section>
     <CollectionSheet v-if="open === 'edit'" :collection="content.collection" @close="open = undefined" />
     <ExportSheet v-if="open === 'export'" :title="`Export “${content.collection.name}”`" :make="() => exportCollection(id)" @close="open = undefined" />
   </template>
   <p v-else-if="contents" class="empty">This collection no longer exists.</p>
 </template>
-
-<style scoped>
-details { border-top: 1px solid var(--line); }
-summary { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; padding: 0.5rem 0.25rem; cursor: pointer; list-style: none; }
-summary::-webkit-details-marker { display: none; }
-summary::before { content: '›'; flex: none; width: 1rem; color: var(--accent); font-size: 1.5rem; line-height: 1; text-align: center; }
-details[open] > summary::before { transform: rotate(90deg); }
-summary h2 { flex: 1; margin: 0; }
-.cards { margin: 0.25rem 0 1.5rem; }
-</style>
