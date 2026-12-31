@@ -208,6 +208,7 @@ test('amount and unit change in the open row until the plan changes, and items a
   await press('More Rice')
   await expectList(['Brown rice 1 bag', 'Rice 2½ cups', 'Salt'])
   await vi.waitFor(() => expect(page.get('.details').text()).toContain('Planned2 cups'))
+  await vi.waitFor(() => expect(page.get('.details').element.lastElementChild!.textContent).toContain('Store section'))
   await (await field(page, 'Amount of Rice')).setValue('1/4')
   await expectList(['Brown rice 1 bag', 'Rice ¼ cup', 'Salt'])
   expect(find(page, 'Less Rice').attributes('disabled')).toBeDefined()

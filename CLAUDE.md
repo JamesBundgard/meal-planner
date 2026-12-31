@@ -34,7 +34,7 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 - What folds has a `FoldButton` above it.
 - A tap on a meal opens its recipe. ⋮ opens what can be changed about the meal, with a small map of the week to move it.
 - The dice in the sheet for choosing a meal plans a random recipe out of those that the search and the filters leave. The message about it has a dice too, which swaps that same meal for another one out of the same search (`randomMeal.ts`). It never touches a meal that was removed or changed since, and goes away with the message.
-- An icon that is on or off has `aria-pressed` and gets a filled background when it is on, like the house for a staple. A bookmark only means saving.
+- An icon that is on or off has `aria-pressed` and gets a filled background when it is on, like the infinity sign for a staple, which the user chose. A bookmark only means saving.
 - What was just done is said with `say`, for a moment. It isn't a question and needs no tap, but it can offer one action.
 
 ## Decisions about the app
@@ -48,7 +48,7 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 
 **Shopping list**
 - It follows the meals by itself and adds up over recipes. Each week has its own list. Past weeks are not shown.
-- A row has an arrow, the name, the amount and, on the right, the checkbox. The arrow opens, on one line also at 360 px: minus, the amount, plus, the unit, the house for a staple and the trash. Below are the store section, on one line, and then the recipes that use the item, their substitutions and the amount in other units. Amounts that don't add up, such as "2 cups + 1 lb", each have a line, and an emptied one goes.
+- A row has an arrow, the name, the amount and, on the right, the checkbox. The arrow opens, on one line also at 360 px: minus, the amount, plus, the unit, the infinity sign for a staple and the trash. Below are the recipes that use the item, their substitutions and the amount in other units, and at the very bottom the store section, on one line. Amounts that don't add up, such as "2 cups + 1 lb", each have a line, and an emptied one goes.
 - A changed amount is a choice for that week (`OwnAmount`) and never changes a recipe or a meal. As soon as the week's meals need something else, all changed amounts of the week go, and the list says what the meals need again. A move within the week, a typed meal or a new note in a recipe changes nothing that is needed, so the amounts stay then.
 - The plus beside the progress opens "Add item": search the ingredients, or create one that isn't there. It becomes a real ingredient. Items added by hand join the first week, have a small hand in their row, and stay whatever happens to the plan. One for an ingredient that is also planned stays a row of its own, and a staple added by hand stays in its section, because someone wants to buy it.
 - An item with its details open doesn't move. A new section or staple choice shows its place once the row closes.

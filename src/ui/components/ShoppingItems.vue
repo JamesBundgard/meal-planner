@@ -34,9 +34,9 @@ const toggle = (item: ListedItem | ListedTyped) =>
       :checked="isTicked(item)" :toggle="() => toggle(item)" @open="(isOpen) => emit('open', id, isOpen)"
     >
       <ItemControls :item="item" :name="title" />
-      <SectionChoice :model-value="item.section" @update:model-value="(section) => act(() => setSection(item.key, section))" />
       <PlannedDetails v-if="'week' in item" :item="item" />
       <dl v-else><EquivalentAmounts :equivalents="convertAmounts(item.amounts)" /></dl>
+      <SectionChoice :model-value="item.section" @update:model-value="(section) => act(() => setSection(item.key, section))" />
     </ShoppingRow>
   </ul>
 </template>
