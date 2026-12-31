@@ -81,7 +81,7 @@ const remove = () => act(async () => {
     <RecipePicture class="picture" :recipe-id="id" />
     <h1>{{ recipe.name }}</h1>
     <div class="facts">
-      <RecipeFacts :recipe="recipe" />
+      <RecipeFacts :recipe="recipe" :servings="servings" />
       <span v-if="recipe.makes">{{ recipe.makes }}</span>
       <ul v-if="recipe.tags.length" class="tags" aria-label="Tags">
         <li v-for="tag in recipe.tags" :key="tag">{{ tag }}</li>

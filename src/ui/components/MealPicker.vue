@@ -28,7 +28,7 @@ const matches = computed(() => findRecipes(recipes.value ?? [], text.value, tags
       <li v-for="recipe in matches" :key="recipe.id">
         <button type="button" class="row" @click="emit('pick', recipe)">
           <RecipePicture class="thumb" :recipe-id="recipe.id" />
-          <span>{{ recipe.name }}<small class="facts"><RecipeFacts :recipe="recipe" calories /></small></span>
+          <span>{{ recipe.name }}<small class="facts"><RecipeFacts :recipe="recipe" /></small></span>
         </button>
       </li>
     </ul>

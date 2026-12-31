@@ -276,4 +276,14 @@ test('a meal shows the calories of all its servings, and only where they are kno
   await press('Change Pilaf')
   await press('More servings')
   await screen.expectDay(0, ['Toast, breakfast, serves 4', `Pilaf, dinner, serves 5, ${(3750).toLocaleString()} cal in total`, ...others])
+  await press('Close')
+
+  // The recipe's page starts with the meal's servings, and follows the ones chosen there.
+  const expectCalories = (calories: number, servings: number) =>
+    vi.waitFor(() => expect(screen.page.get('main .facts').text()).toContain(`${calories.toLocaleString()} cal in total for ${servings} servings`))
+  await press('Pilaf')
+  await expectServings('Serves 5')
+  await expectCalories(3750, 5)
+  await press('More servings')
+  await expectCalories(4500, 6)
 })
