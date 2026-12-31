@@ -2,6 +2,7 @@
 import { onMounted, useTemplateRef } from 'vue'
 import IconButton from './IconButton.vue'
 
+/** The slot `tools` is for buttons beside the one that closes the sheet. */
 defineProps<{ title: string }>()
 const emit = defineEmits<{ close: [] }>()
 const dialog = useTemplateRef('dialog')
@@ -15,7 +16,11 @@ onMounted(() => dialog.value?.showModal())
     <div class="sheet">
       <header class="top">
         <h2>{{ title }}</h2>
-        <div class="tools"><IconButton icon="close" label="Close" @click="dialog?.close()" /></div>
+        <div class="tools">
+          <slot name="tools" />
+          <!-- An opened sheet gives the focus to the first button. This one does no harm when people press Enter. -->
+          <IconButton icon="close" label="Close" autofocus @click="dialog?.close()" />
+        </div>
       </header>
       <slot />
     </div>

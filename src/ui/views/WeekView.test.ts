@@ -287,3 +287,29 @@ test('a meal shows the calories of all its servings, and only where they are kno
   await press('More servings')
   await expectCalories(4500, 6)
 })
+
+test('the dice plans a random recipe out of the filtered list', async () => {
+  await emptyWeek()
+  const { id: _id, ...pilaf } = (await getRecipe('pilaf'))!
+  for (const [id, name] of [['stew', 'Stew'], ['tacos', 'Tacos']] as const) await saveRecipe({ ...pilaf, name, tags: ['Beef'], servings: 6 }, id)
+  const random = vi.spyOn(Math, 'random')
+  const dice = () => screen.page.get('dialog [aria-label="Pick a random recipe"]')
+  await open('/week')
+  // The first and the last of the list. Without the tag, the first would be Pilaf.
+  for (const [value, day, name] of [[0, 'Tuesday', 'Stew'], [0.99, 'Wednesday', 'Tacos']] as const) {
+    await press(`Add lunch on ${day}`)
+    await press('Beef')
+    random.mockReturnValue(value)
+    await dice().trigger('click')
+    await vi.waitFor(() => expect(screen.page.get('main ~ [role=status]').text()).toBe(`Picked ${name}.`))
+    expect(screen.page.find('dialog').exists()).toBe(false)
+  }
+  random.mockRestore()
+  await screen.expectDay(1, ['Stew, lunch, serves 6'])
+  await screen.expectDay(2, ['Tacos, lunch, serves 6'])
+
+  await press('Add dinner on Friday')
+  await vi.waitFor(() => expect(dice().attributes('disabled')).toBeUndefined())
+  await screen.page.get('dialog input').setValue('Nothing like this')
+  expect(dice().attributes('disabled')).toBeDefined()
+})

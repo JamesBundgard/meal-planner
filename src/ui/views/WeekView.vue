@@ -14,6 +14,7 @@ import { addDays, toDay, weekDays, weekFrom } from '../../domain/dates'
 import { isAt, placeId, SLOTS, titleOf, type Place } from '../../domain/meal'
 import type { Recipe } from '../../domain/recipe'
 import { formatDay, formatWeekday } from '../formatDates'
+import { say } from '../message'
 import { act } from '../useAction'
 import { useLiveQuery } from '../useLiveQuery'
 
@@ -45,9 +46,10 @@ const picking = ref<Place>()
 const openId = ref<string>()
 const openMeal = computed(() => meals.value?.find((meal) => meal.id === openId.value))
 
-async function pick(what: Recipe | string) {
+async function pick(what: Recipe | string, atRandom = false) {
   const place = picking.value
-  if (place) await act(() => putMeal(place, what))
+  const isStored = place && (await act(() => putMeal(place, what)))
+  if (isStored && atRandom && typeof what !== 'string') say(`Picked ${what.name}.`)
   picking.value = undefined
 }
 
