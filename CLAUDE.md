@@ -59,7 +59,7 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 - The typed line, such as "2 cups rice, rinsed", is the only place to edit an amount. Everything else about the line is read from it.
 - Tags are free text with a capital for every word. Several filters narrow the result.
 - The app never adds or changes tags by itself. "Quick" (25 active minutes or less) and "Top Rated" (9 or more) were set once in the user's data and are not rules in the code. "No Meat" is the user's own judgment: don't correct it from the ingredients.
-- Nutrition is optional and always per serving, so it doesn't change with the servings, also for recipes that count batches. An unknown value is left out. 0 means none of it. The app never works out or fills in values, and doesn't add them up.
+- Nutrition is optional and always per serving, so it doesn't change with the servings, also for recipes that count batches. An unknown value is left out. 0 means none of it. The app never fills in values. The Week page shows the calories of a meal for all its servings together, and nothing for recipes that count batches (`makes`), because the servings of a batch aren't known. Nothing else is added up.
 
 **Import and export**
 - JSON files for one recipe, plan or collection, or for everything. Google Drive holds everything in one file, with the pictures.

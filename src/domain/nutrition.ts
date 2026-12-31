@@ -39,6 +39,14 @@ export function cleanNutrition(values: { [Id in NutrientId]?: number | '' } = {}
   return known.length ? Object.fromEntries(known) : undefined
 }
 
+/**
+ * The calories of all servings of a meal together. Undefined when they are not known. That goes for a recipe that counts
+ * batches too: its nutrition is per serving, and nothing says how many servings a batch has.
+ */
+export function totalCalories({ nutrition, makes }: { nutrition?: Nutrition; makes?: string }, servings: number): number | undefined {
+  return nutrition?.calories === undefined || makes ? undefined : Math.round(nutrition.calories * servings)
+}
+
 /** What is wrong with the nutrition of a recipe, for people. Undefined when nothing is. */
 export function findNutritionProblem(nutrition: unknown, recipe: string): string | undefined {
   if (nutrition === undefined) return undefined

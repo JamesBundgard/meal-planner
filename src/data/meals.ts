@@ -1,5 +1,6 @@
 import { addDays } from '../domain/dates'
 import { addMeal, checkPlaces, inOrder, moveMeal as planMove, ofRecipe, withNames, type Meal, type MealChanges, type MealContent, type Place } from '../domain/meal'
+import { totalCalories } from '../domain/nutrition'
 import type { Recipe } from '../domain/recipe'
 import { db } from './db'
 
@@ -13,6 +14,16 @@ export async function withPresentNames(meals: Meal[]): Promise<Meal[]> {
 }
 
 export const listMeals = async (start: string): Promise<Meal[]> => (await withPresentNames(await readWeek(start))).sort(inOrder)
+
+/** The meals of a week, with the calories of all their servings where those are known. */
+export async function listMealsWithCalories(start: string): Promise<(Meal & { calories?: number })[]> {
+  const meals = await listMeals(start)
+  const recipes = await db.recipes.bulkGet(meals.map((meal) => (meal.kind === 'recipe' ? meal.recipeId : '')))
+  return meals.map((meal, index) => {
+    const recipe = recipes[index]
+    return meal.kind === 'recipe' && recipe ? { ...meal, calories: totalCalories(recipe, meal.servings) } : meal
+  })
+}
 
 /** Saves changes to meals. Throws when a day would have two breakfasts, lunches or dinners. Call it in a transaction. */
 export async function writeMeals({ put, remove }: MealChanges): Promise<void> {

@@ -259,3 +259,21 @@ test('plans show once their collection is chosen, and stay there after a look at
   await press('Plans')
   await vi.waitFor(() => expect(fold().attributes('aria-expanded')).toBe('false'))
 })
+
+test('a meal shows the calories of all its servings, and only where they are known', async () => {
+  await emptyWeek()
+  const { id: _id, ...pilaf } = (await getRecipe('pilaf'))!
+  await saveRecipe({ ...pilaf, nutrition: { calories: 750 } }, 'pilaf')
+  await saveRecipe({ ...pilaf, name: 'Jam', makes: 'Makes 1 jar', nutrition: { calories: 50 } }, 'jam')
+  await saveRecipe({ ...pilaf, name: 'Toast' }, 'toast')
+  await putMeal({ date: monday, slot: 'breakfast' }, (await getRecipe('toast'))!)
+  await putMeal({ date: monday, slot: 'dinner' }, (await getRecipe('pilaf'))!)
+  await putMeal({ date: monday, slot: 'other' }, (await getRecipe('jam'))!)
+  await putMeal({ date: monday, slot: 'other' }, 'Cake')
+  await open('/week')
+  const others = ['Jam, other, serves 4', 'Cake, other']
+  await screen.expectDay(0, ['Toast, breakfast, serves 4', `Pilaf, dinner, serves 4, ${(3000).toLocaleString()} cal in total`, ...others])
+  await press('Change Pilaf')
+  await press('More servings')
+  await screen.expectDay(0, ['Toast, breakfast, serves 4', `Pilaf, dinner, serves 5, ${(3750).toLocaleString()} cal in total`, ...others])
+})

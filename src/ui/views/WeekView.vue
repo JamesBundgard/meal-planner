@@ -9,7 +9,7 @@ import PlanSave from '../components/PlanSave.vue'
 import RecipePicture from '../components/RecipePicture.vue'
 import StartNotice from '../components/StartNotice.vue'
 import TopBar from '../components/TopBar.vue'
-import { listMeals, moveMeal, putMeal } from '../../data/meals'
+import { listMealsWithCalories, moveMeal, putMeal } from '../../data/meals'
 import { addDays, toDay, weekDays, weekFrom } from '../../domain/dates'
 import { isAt, placeId, SLOTS, titleOf, type Place } from '../../domain/meal'
 import type { Recipe } from '../../domain/recipe'
@@ -20,7 +20,7 @@ import { useLiveQuery } from '../useLiveQuery'
 const route = useRoute()
 const today = toDay(new Date())
 const week = computed(() => weekFrom(route.query.week))
-const meals = useLiveQuery(() => listMeals(week.value), week)
+const meals = useLiveQuery(() => listMealsWithCalories(week.value), week)
 
 const heading = computed(() => {
   const offset = [-7, 0, 7].find((days) => addDays(weekFrom(undefined), days) === week.value)
@@ -124,6 +124,7 @@ async function drop(place: Place) {
             <small class="facts">
               <span class="fact"><AppIcon :name="meal.slot" /><span class="spoken">, {{ meal.slot }}</span></span>
               <span v-if="meal.kind === 'recipe'" class="fact"><AppIcon name="people" /><span class="spoken">, serves</span> {{ meal.servings }}</span>
+              <span v-if="meal.calories !== undefined" class="fact"><span class="spoken">, </span>{{ meal.calories.toLocaleString() }} cal<span class="spoken"> in total</span></span>
             </small>
           </span>
         </component>
