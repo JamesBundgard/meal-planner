@@ -17,6 +17,15 @@ export function addDays(day: string, count: number): string {
   return toDay(date)
 }
 
+/** How many days later `to` is. Negative when it is earlier. A change of the clock makes no difference. */
+export function daysBetween(from: string, to: string): number {
+  const [a, b] = [from, to].map((day) => {
+    const [year, month, date] = day.split('-').map(Number)
+    return Date.UTC(year!, month! - 1, date!)
+  })
+  return Math.round((b! - a!) / 86_400_000)
+}
+
 /** The Monday on or before a day. */
 export function weekStart(day: string): string {
   return addDays(day, -dayIndex(day))
