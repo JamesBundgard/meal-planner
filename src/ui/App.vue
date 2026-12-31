@@ -2,8 +2,8 @@
 import { computed, useTemplateRef, watch, type Component } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from './components/AppIcon.vue'
+import AppMessage from './components/AppMessage.vue'
 import LayoutNotice from './components/LayoutNotice.vue'
-import { message } from './message'
 import { notice } from './useAction'
 
 /** Shows messages about the app itself, such as a new version. */
@@ -40,7 +40,6 @@ watch(() => route.path, () => (notice.value = ''))
     {{ notice }}
     <button @click="notice = ''">Close</button>
   </div>
-  <!-- Always there, so that screen readers notice what comes into it. -->
-  <div role="status"><p v-if="message" class="toast done">{{ message }}</p></div>
+  <AppMessage />
   <component :is="status" />
 </template>

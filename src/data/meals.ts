@@ -1,5 +1,5 @@
 import { addDays } from '../domain/dates'
-import { addMeal, checkPlaces, inOrder, moveMeal as planMove, ofRecipe, withNames, type Meal, type MealChanges, type MealContent, type Place } from '../domain/meal'
+import { addMeal, checkPlaces, contentKey, inOrder, moveMeal as planMove, ofRecipe, withContent, withNames, type Meal, type MealChanges, type MealContent, type Place } from '../domain/meal'
 import { totalCalories } from '../domain/nutrition'
 import type { Recipe } from '../domain/recipe'
 import { db } from './db'
@@ -32,12 +32,28 @@ export async function writeMeals({ put, remove }: MealChanges): Promise<void> {
   for (const date of new Set(put.map((meal) => meal.date))) checkPlaces(await db.meals.where('date').equals(date).toArray())
 }
 
-/** Puts a recipe or typed text in a place. It replaces the meal that is there, except in "other", which it adds to. */
-export async function putMeal(place: Place, what: Recipe | string, servings?: number): Promise<void> {
+/** Puts a recipe or typed text in a place. It replaces the meal that is there, except in "other", which it adds to. Returns the new meal. */
+export async function putMeal(place: Place, what: Recipe | string, servings?: number): Promise<Meal | undefined> {
   const content: MealContent = typeof what === 'string' ? { kind: 'text', title: what.trim() } : ofRecipe(what, servings)
-  if (content.kind === 'text' && !content.title) return
-  await db.transaction('rw', db.meals, async () => {
-    await writeMeals(addMeal(await db.meals.where('date').equals(place.date).toArray(), content, place))
+  if (content.kind === 'text' && !content.title) return undefined
+  return db.transaction('rw', db.meals, async () => {
+    const changes = addMeal(await db.meals.where('date').equals(place.date).toArray(), content, place)
+    await writeMeals(changes)
+    return changes.put[0]
+  })
+}
+
+/**
+ * Puts a recipe in place of a meal, wherever that is now, and returns the new meal. Does nothing when the meal is gone or
+ * is no longer what it was: people have then decided something else.
+ */
+export async function replaceMeal(expected: Meal, recipe: Recipe): Promise<Meal | undefined> {
+  return db.transaction('rw', db.meals, async () => {
+    const meal = await db.meals.get(expected.id)
+    if (!meal || contentKey(meal) !== contentKey(expected)) return undefined
+    const changed = withContent(meal, ofRecipe(recipe))
+    await db.meals.put(changed)
+    return changed
   })
 }
 

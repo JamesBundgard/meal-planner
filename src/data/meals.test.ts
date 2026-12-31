@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from 'vitest'
 import { titleOf } from '../domain/meal'
 import type { Plan } from '../domain/plan'
 import { db } from './db'
-import { listMeals, moveMeal, putMeal, removeMeal, setMealServings, writeMeals } from './meals'
+import { listMeals, moveMeal, putMeal, removeMeal, replaceMeal, setMealServings, writeMeals } from './meals'
 import { applyPlan, mealsReplacedBy, saveWeekAsPlan } from './plans'
 import { deleteRecipe, saveRecipe } from './recipes'
 import { dinner, reset } from './testing'
@@ -182,4 +182,23 @@ test('a plan names a recipe that was deleted, and uses present servings when it 
   expect(await listMeals(WEEK)).toMatchObject([{ name: 'Bean chili', servings: 5 }])
   await deleteRecipe('chili')
   expect((await db.plans.get('p'))!.meals.map(titleOf)).toEqual(['Bean chili', 'tacos'])
+})
+
+test('replaces a meal where it is now, but not one that was changed or removed', async () => {
+  const [chili, tacos] = [(await db.recipes.get('chili'))!, (await db.recipes.get('tacos'))!]
+  const other = { date: WEEK, slot: 'other' } as const
+  const meal = (await putMeal(other, chili))!
+  await putMeal(other, 'Cake')
+  const next = await replaceMeal(meal, tacos)
+  expect((await listMeals(WEEK)).map(titleOf)).toEqual(['tacos', 'Cake'])
+  expect(next).toEqual({ ...meal, recipeId: 'tacos', name: 'tacos', servings: 6 })
+
+  await moveMeal(meal.id, tuesday)
+  expect(await replaceMeal(next!, chili)).toMatchObject({ ...tuesday, id: meal.id, servings: 4 })
+  await setMealServings(meal.id, 2)
+  expect(await replaceMeal({ ...meal, ...tuesday }, tacos)).toBeUndefined()
+  expect(await titles()).toEqual({ [`${WEEK}:other`]: 'Cake', '2026-12-29:dinner': 'chili' })
+  await removeMeal(meal.id)
+  expect(await replaceMeal({ ...meal, servings: 2 } as typeof meal, tacos)).toBeUndefined()
+  expect(await db.meals.count()).toBe(1)
 })

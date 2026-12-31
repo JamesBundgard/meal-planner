@@ -102,6 +102,9 @@ export function addMeal(meals: Meal[], content: MealContent, place: Place, id: s
   }
 }
 
+/** Another meal in the same place, also among the other meals of the day. It keeps the id. */
+export const withContent = (meal: Meal, content: MealContent): Meal => placed({ ...content, id: meal.id }, meal, meal.order)
+
 /**
  * Moves a meal. If the new place is taken, the two meals swap. In "other" a meal comes last and replaces nothing, also
  * when it was there already. `meals` has all of both days.

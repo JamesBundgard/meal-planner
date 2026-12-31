@@ -1,11 +1,25 @@
-import { ref } from 'vue'
+import { shallowRef } from 'vue'
+import type { IconName } from './icons'
 
-/** A short word about what was just done. The app shows it over the page for a moment. Failures go to `act`. */
-export const message = ref('')
-let timer: ReturnType<typeof setTimeout> | undefined
+/** Something to do about what the message says, for as long as it shows. */
+export interface MessageAction {
+  icon: IconName
+  label: string
+  run: () => unknown
+}
 
-export function say(text: string): void {
-  message.value = text
-  clearTimeout(timer)
-  timer = setTimeout(() => (message.value = ''), 4000)
+/** `AppMessage` shows it over the page for a moment. */
+export interface Message {
+  text: string
+  action?: MessageAction
+}
+export const message = shallowRef<Message>()
+
+/** A short word about what was just done, in place of the last one. Failures go to `act`. */
+export function say(text: string, action?: MessageAction): void {
+  message.value = { text, action }
+}
+
+export function endMessage(): void {
+  message.value = undefined
 }

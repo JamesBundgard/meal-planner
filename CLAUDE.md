@@ -33,8 +33,8 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 - The "Plans" page starts with folded collections: the user wants to choose a collection first, and then a plan. Plans show as large cards with their pictures, title and meals, not as a compact list. The user likes seeing them.
 - What folds has a `FoldButton` above it.
 - A tap on a meal opens its recipe. ⋮ opens what can be changed about the meal, with a small map of the week to move it.
-- The dice in the sheet for choosing a meal plans a random recipe out of those that the search and the filters leave.
-- What was just done is said with `say`, for a moment. It isn't a question and needs no tap.
+- The dice in the sheet for choosing a meal plans a random recipe out of those that the search and the filters leave. The message about it has a dice too, which swaps that same meal for another one out of the same search (`randomMeal.ts`). It never touches a meal that was removed or changed since, and goes away with the message.
+- What was just done is said with `say`, for a moment. It isn't a question and needs no tap, but it can offer one action.
 
 ## Decisions about the app
 

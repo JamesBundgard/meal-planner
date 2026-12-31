@@ -12,9 +12,8 @@ import TopBar from '../components/TopBar.vue'
 import { listMealsWithCalories, moveMeal, putMeal } from '../../data/meals'
 import { addDays, toDay, weekDays, weekFrom } from '../../domain/dates'
 import { isAt, placeId, SLOTS, titleOf, type Place } from '../../domain/meal'
-import type { Recipe } from '../../domain/recipe'
 import { formatDay, formatWeekday } from '../formatDates'
-import { say } from '../message'
+import { planRandomMeal } from '../randomMeal'
 import { act } from '../useAction'
 import { useLiveQuery } from '../useLiveQuery'
 
@@ -46,11 +45,11 @@ const picking = ref<Place>()
 const openId = ref<string>()
 const openMeal = computed(() => meals.value?.find((meal) => meal.id === openId.value))
 
-async function pick(what: Recipe | string, atRandom = false) {
+async function pick(plan: (place: Place) => Promise<unknown>) {
   const place = picking.value
-  const isStored = place && (await act(() => putMeal(place, what)))
-  if (isStored && atRandom && typeof what !== 'string') say(`Picked ${what.name}.`)
+  // The sheet goes at once, so that a second tap can't plan a second meal.
   picking.value = undefined
+  if (place) await act(() => plan(place))
 }
 
 const draggedId = ref<string>()
@@ -138,7 +137,8 @@ async function drop(place: Place) {
   <MealPicker
     v-if="picking"
     :title="`${formatWeekday(picking.date)} ${picking.slot}`"
-    @pick="pick"
+    @pick="(what) => pick((place) => putMeal(place, what))"
+    @roll="(search) => pick((place) => planRandomMeal(place, search))"
     @close="picking = undefined"
   />
   <PlanSave v-if="saving" :week="week" @close="saving = false" />

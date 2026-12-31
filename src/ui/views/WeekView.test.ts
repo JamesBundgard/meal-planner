@@ -127,7 +127,7 @@ test('a week saved as a plan fills another week', async () => {
   await press('Save week as plan')
   await screen.page.get('dialog input').setValue('Easy days')
   await screen.page.get('dialog form').trigger('submit')
-  await vi.waitFor(() => expect(screen.page.get('[role=status]').text()).toContain('“Easy days”'))
+  await vi.waitFor(() => expect(screen.page.get('.toast.done').text()).toContain('“Easy days”'))
 
   await press('Next week')
   await vi.waitFor(() => expect(screen.page.get('h1').text()).toBe('Next week'))
@@ -218,7 +218,7 @@ test('a recipe goes into a week from its own page, for the servings on screen', 
   await press('More servings')
   await press('Add Pilaf to a week')
   await press('Tuesday other')
-  await vi.waitFor(() => expect(screen.page.get('main ~ [role=status]').text()).toContain('Added to Tuesday other'))
+  await vi.waitFor(() => expect(screen.page.get('.toast.done').text()).toContain('Added to Tuesday other'))
   expect(screen.page.find('dialog').exists()).toBe(false)
 
   await press('Add Pilaf to a week')
@@ -301,7 +301,7 @@ test('the dice plans a random recipe out of the filtered list', async () => {
     await press('Beef')
     random.mockReturnValue(value)
     await dice().trigger('click')
-    await vi.waitFor(() => expect(screen.page.get('main ~ [role=status]').text()).toBe(`Picked ${name}.`))
+    await vi.waitFor(() => expect(screen.page.get('.toast.done').text()).toBe(`${day} lunch: ${name}`))
     expect(screen.page.find('dialog').exists()).toBe(false)
   }
   random.mockRestore()
@@ -312,4 +312,86 @@ test('the dice plans a random recipe out of the filtered list', async () => {
   await vi.waitFor(() => expect(dice().attributes('disabled')).toBeUndefined())
   await screen.page.get('dialog input').setValue('Nothing like this')
   expect(dice().attributes('disabled')).toBeDefined()
+})
+
+/** Recipes with a tag, in an empty week, with Math.random in the test's hands. */
+async function prepareRolls(names: string[]) {
+  await emptyWeek()
+  const { id: _id, ...pilaf } = (await getRecipe('pilaf'))!
+  for (const name of names) await saveRecipe({ ...pilaf, name, tags: ['Beef'], servings: 6 }, name.toLowerCase())
+  await open('/week')
+  return vi.spyOn(Math, 'random').mockReturnValue(0)
+}
+async function roll(place: string) {
+  await press(`Add ${place}`)
+  await press('Beef')
+  await press('Pick a random recipe')
+}
+const said = () => screen.page.find('.toast.done')
+const expectSaid = (text: string) => vi.waitFor(() => expect(said().exists() && said().text()).toBe(text))
+const again = () => screen.page.find('[aria-label="Pick another recipe"]')
+
+test('the dice in the message swaps the same meal, within the same filters and never for the one just skipped', async () => {
+  const random = await prepareRolls(['Stew', 'Tacos'])
+  await putMeal({ date: monday, slot: 'other' }, 'Cake')
+  await screen.expectDay(0, ['Cake, other'])
+  await roll('other on Monday')
+  await expectSaid('Monday other: Stew')
+  await putMeal({ date: monday, slot: 'other' }, 'Fruit')
+  for (const [value, name] of [[0, 'Tacos'], [0.99, 'Stew'], [0, 'Tacos']] as const) {
+    random.mockReturnValue(value)
+    // The second tap comes before the first one is done.
+    await Promise.all([again().trigger('click'), again().trigger('click')])
+    await expectSaid(`Monday other: ${name}`)
+    await screen.expectDay(0, ['Cake, other', `${name}, other, serves 6`, 'Fruit, other'])
+  }
+  // It goes with the page that it is about.
+  await press('Next week')
+  await vi.waitFor(() => expect(said().exists()).toBe(false))
+  random.mockRestore()
+})
+
+test('the dice in the message leaves a meal alone that was removed or changed', async () => {
+  const random = await prepareRolls(['Stew', 'Tacos'])
+  await roll('lunch on Monday')
+  await expectSaid('Monday lunch: Stew')
+  await press('Change Stew')
+  await press('Remove Stew')
+  await screen.expectDay(0, [])
+  await again().trigger('click')
+  await vi.waitFor(() => expect(said().exists()).toBe(false))
+  await screen.expectDay(0, [])
+
+  await roll('lunch on Monday')
+  await press('Change Stew')
+  await press('More servings')
+  await screen.expectDay(0, ['Stew, lunch, serves 7'])
+  await press('Close')
+  await again().trigger('click')
+  await vi.waitFor(() => expect(said().exists()).toBe(false))
+  await screen.expectDay(0, ['Stew, lunch, serves 7'])
+  random.mockRestore()
+})
+
+test('a failed swap says so and keeps the meal', async () => {
+  const random = await prepareRolls(['Stew', 'Tacos'])
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  await roll('lunch on Monday')
+  await expectSaid('Monday lunch: Stew')
+  const put = vi.spyOn(db.meals, 'put').mockRejectedValueOnce(new Error('full'))
+  await again().trigger('click')
+  await vi.waitFor(() => expect(screen.page.find('[role=alert]').exists() && screen.page.get('[role=alert]').text()).toContain('could not be saved'))
+  await screen.expectDay(0, ['Stew, lunch, serves 6'])
+  put.mockRestore()
+  await again().trigger('click')
+  await screen.expectDay(0, ['Tacos, lunch, serves 6'])
+  random.mockRestore()
+})
+
+test('there is no dice in the message when only one recipe matches', async () => {
+  const random = await prepareRolls(['Stew'])
+  await roll('lunch on Monday')
+  await expectSaid('Monday lunch: Stew')
+  expect(again().exists()).toBe(false)
+  random.mockRestore()
 })
