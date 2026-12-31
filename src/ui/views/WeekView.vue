@@ -145,7 +145,9 @@ async function drop(place: Place) {
 <style scoped>
 .which { min-width: 0; text-align: center; line-height: 1.2; }
 .which small { display: block; font-size: 0.8125rem; white-space: nowrap; }
-.day { padding: 0.125rem 0 0.375rem; border-bottom: 1px solid var(--line); }
+/* Monday to Friday with a dinner each has to fit on a phone of 360 x 780, above the tabs, also with long names. */
+.top { margin-bottom: 0.25rem; }
+.day { padding-bottom: 0.125rem; }
 /* Every icon has its own column, so it is at the same place on every day. */
 .day header { display: grid; grid-template-columns: 1fr repeat(4, 2.75rem); align-items: center; }
 .day h2 { margin: 0; font-size: 1rem; }
@@ -156,12 +158,13 @@ async function drop(place: Place) {
 .lunch { grid-column: 3; }
 .dinner { grid-column: 4; }
 .other { grid-column: 5; }
-.meal { display: flex; align-items: center; margin-bottom: 0.375rem; border: 1px solid var(--line); border-radius: 0.625rem; background: var(--surface); }
+.meal { display: flex; align-items: center; margin-bottom: 0.25rem; border: 1px solid var(--line); border-radius: 0.625rem; background: var(--surface); }
 .meal.dragged { opacity: 0.4; }
 .meal.over, .add.over { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.open { flex: 1; display: flex; align-items: center; gap: 0.75rem; min-width: 0; min-height: 3.5rem; padding: 0.375rem 0 0.375rem 0.375rem; border: 0; border-radius: inherit; background: none; color: inherit; font-weight: 400; text-align: left; text-decoration: none; }
+.open { flex: 1; display: flex; align-items: center; gap: 0.75rem; min-width: 0; min-height: 3.5rem; padding: 0.25rem 0 0.25rem 0.375rem; border: 0; border-radius: inherit; background: none; color: inherit; font-weight: 400; text-align: left; text-decoration: none; }
 button.open { padding-left: 0.75rem; }
 .open > span:last-child { min-width: 0; }
 .thumb { flex: none; width: 3rem; height: 3rem; }
-.name { display: -webkit-box; overflow: hidden; line-height: 1.3; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.name { display: -webkit-box; overflow: hidden; line-height: 1.25; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.facts { line-height: 1.25; }
 </style>
