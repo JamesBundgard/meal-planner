@@ -143,3 +143,17 @@ test('going back from a recipe keeps the search, the tags and the collection', a
   await screen.press('Search these recipes')
   await vi.waitFor(() => expect(rows()).toEqual(['Bean soup', 'Leek soup']))
 })
+
+test('the rating note is with the notes of a recipe, also when it has no others', async () => {
+  const draft = { collectionId: 'saved', servings: 4, ingredients: [], steps: [], link: '', tags: [], rating: 8 }
+  await saveRecipe({ ...draft, name: 'Stew', notes: 'Serve with bread.', ratingNote: 'More pepper' }, 'stew')
+  await saveRecipe({ ...draft, name: 'Slaw', notes: '', ratingNote: 'Less sugar' }, 'slaw')
+  const notes = () => screen.page.findAll('main .notes').map((note) => note.text())
+  screen = await openApp('/recipes/stew')
+  await vi.waitFor(() => expect(notes()).toEqual(['More pepper', 'Serve with bread.']))
+  expect(screen.page.get('.facts').text()).not.toContain('More pepper')
+  screen.page.unmount()
+  screen = await openApp('/recipes/slaw')
+  await vi.waitFor(() => expect(notes()).toEqual(['Less sugar']))
+  expect(screen.page.findAll('h2').map((title) => title.text())).toContain('Notes')
+})

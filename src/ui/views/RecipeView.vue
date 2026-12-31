@@ -82,7 +82,6 @@ const remove = () => act(async () => {
     <h1>{{ recipe.name }}</h1>
     <div class="facts">
       <RecipeFacts :recipe="recipe" />
-      <span v-if="recipe.ratingNote">{{ recipe.ratingNote }}</span>
       <span v-if="recipe.makes">{{ recipe.makes }}</span>
       <ul v-if="recipe.tags.length" class="tags" aria-label="Tags">
         <li v-for="tag in recipe.tags" :key="tag">{{ tag }}</li>
@@ -108,9 +107,11 @@ const remove = () => act(async () => {
         <li v-for="(step, index) in recipe.steps" :key="index">{{ step }}</li>
       </ol>
     </template>
-    <template v-if="recipe.notes">
+    <template v-if="recipe.ratingNote || recipe.notes">
       <h2>Notes</h2>
-      <p class="notes">{{ recipe.notes }}</p>
+      <!-- What people thought of it when they made it, so it helps most the next time. -->
+      <p v-if="recipe.ratingNote" class="notes">{{ recipe.ratingNote }}</p>
+      <p v-if="recipe.notes" class="notes">{{ recipe.notes }}</p>
     </template>
     <template v-if="nutrition.length">
       <h2>Nutrition per serving</h2>
