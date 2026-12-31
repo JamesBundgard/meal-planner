@@ -2,7 +2,7 @@
 import { computed, ref, shallowRef, useTemplateRef } from 'vue'
 import { changeLine, mainAmount } from '../../domain/editLine'
 import { ingredientKey, makeIngredient, type Ingredient, type RecipeIngredient } from '../../domain/ingredient'
-import { closeIngredients, isTypo, nameIn, readSubstitution, type IngredientIndex } from '../../domain/ingredientIndex'
+import { closeIngredients, isTypo, isUnmatched, nameIn, readSubstitution, type IngredientIndex } from '../../domain/ingredientIndex'
 import { cleanName } from '../../domain/names'
 import { isWater } from '../../domain/parseLine'
 import type { Section } from '../../domain/sections'
@@ -12,32 +12,35 @@ import AmountControl from './AmountControl.vue'
 import IconButton from './IconButton.vue'
 import SectionChoice from './SectionChoice.vue'
 
-/** The parts of one ingredient line. Nothing changes until people accept it. `isNew` is for a line without a known ingredient. */
-const props = defineProps<{ entry: RecipeIngredient; index: IngredientIndex; isNew: boolean }>()
+/** The parts of one ingredient line. Nothing changes until people accept it. `entry` is only for the start: see `take`. */
+const props = defineProps<{ entry: RecipeIngredient; index: IngredientIndex }>()
 const emit = defineEmits<{
   /** `created` is new in the ingredient list, and `alias` a new name for one that is there. */
   accept: [entry: RecipeIngredient, extra: { created?: Ingredient; alias?: { id: string; alias: string } }]
   remove: []
 }>()
 
-const own = nameIn(props.entry.text)
-const linked = props.index.byId.get(props.entry.ingredientId ?? '')
-const startName = linked?.name ?? own
-const name = ref(startName)
+/** The line as it is without the changes here. */
+const base = shallowRef(props.entry)
+const isNew = computed(() => isUnmatched(base.value))
+const own = computed(() => nameIn(base.value.text))
+const linked = computed(() => props.index.byId.get(base.value.ingredientId ?? ''))
+const startName = computed(() => linked.value?.name ?? own.value)
+const name = ref(startName.value)
 const amount = shallowRef(mainAmount(props.entry))
 const preparation = ref(props.entry.preparation ?? '')
 const substitutions = shallowRef(props.entry.substitutions)
 const chosenSection = ref<Section>()
 
 const wanted = computed(() => cleanName(name.value))
-const found = computed(() => (wanted.value === startName && linked) || props.index.find(wanted.value))
+const found = computed(() => (wanted.value === startName.value && linked.value) || props.index.find(wanted.value))
 const isUnknown = computed(() => !found.value && !isWater(wanted.value) && /\p{L}/u.test(wanted.value))
 const close = computed(() => (found.value ? [] : closeIngredients([...props.index.byId.values()], wanted.value)))
 const section = computed({
   get: () => chosenSection.value ?? makeIngredient(wanted.value, new Set()).section,
   set: (value) => (chosenSection.value = value),
 })
-const known = props.entry.amount ? [toTotal(props.entry.amount, props.entry.equivalent)] : []
+const known = computed(() => (base.value.amount ? [toTotal(base.value.amount, base.value.equivalent)] : []))
 const shownName = computed(() => wanted.value || 'ingredient')
 const nameField = useTemplateRef('nameField')
 
@@ -46,29 +49,52 @@ function accept() {
   const created = isUnknown.value ? { ...makeIngredient(wanted.value, props.index.byId), section: section.value } : undefined
   const ingredient = found.value ?? created
   // A slip of the finger is corrected. Another word for something in the list stays, and finds it the next time too.
-  const isOtherWord = props.isNew && found.value && own && !props.index.find(own) && ![found.value.name, wanted.value].some((right) => isTypo(own, right))
-  const isRenamed = wanted.value !== startName && ingredientKey(wanted.value) !== ingredientKey(own) && !isOtherWord
-  const entry = changeLine(props.entry, {
+  const isOtherWord = isNew.value && found.value && own.value && !props.index.find(own.value) && ![found.value.name, wanted.value].some((right) => isTypo(own.value, right))
+  const isRenamed = wanted.value !== startName.value && ingredientKey(wanted.value) !== ingredientKey(own.value) && !isOtherWord
+  const entry = changeLine(base.value, {
     amount: amount.value,
     ...(isRenamed && { name: wanted.value }),
     ingredient,
     preparation: preparation.value.trim() || undefined,
     substitutions: substitutions.value,
   })
-  emit('accept', entry, { created, ...(isOtherWord && { alias: { id: found.value!.id, alias: own } }) })
+  emit('accept', entry, { created, ...(isOtherWord && { alias: { id: found.value!.id, alias: own.value } }) })
 }
 
 /** Accepts changes that are still open, for whoever saves the recipe. False when they need a decision: a new ingredient. */
 function finish(): boolean {
   const isChanged =
-    wanted.value !== startName || preparation.value.trim() !== (props.entry.preparation ?? '') ||
-    toText([amount.value, substitutions.value]) !== toText([mainAmount(props.entry), props.entry.substitutions])
+    wanted.value !== startName.value || preparation.value.trim() !== (base.value.preparation ?? '') ||
+    toText([amount.value, substitutions.value]) !== toText([mainAmount(base.value), base.value.substitutions])
   if (!isChanged) return true
   if (!found.value && !isWater(wanted.value)) return false
   accept()
   return true
 }
-defineExpose({ finish })
+
+/**
+ * Takes in the line after someone typed another text for it, and gives back what it is now. What was set here stays, unless
+ * the text says something new about it. A known ingredient needs no further decision, so it gets all of it at once.
+ */
+function take(line: RecipeIngredient): RecipeIngredient {
+  const old = base.value
+  const pick = <T>(before: T, set: T, typed: T) => {
+    const isSaid = typed !== undefined && toText([typed]) !== toText([before])
+    return isSaid || toText([set]) === toText([before]) ? typed : set
+  }
+  amount.value = pick(mainAmount(old), amount.value, mainAmount(line))
+  preparation.value = pick(old.preparation, preparation.value.trim() || undefined, line.preparation) ?? ''
+  const isRenamed = nameIn(line.text) !== own.value
+  base.value = isUnmatched(line) ? line : changeLine(line, {
+    amount: amount.value,
+    ingredient: props.index.byId.get(line.ingredientId ?? ''),
+    preparation: preparation.value || undefined,
+    substitutions: substitutions.value,
+  })
+  if (isRenamed || !isNew.value) name.value = startName.value
+  return base.value
+}
+defineExpose({ finish, take })
 
 const swapText = ({ text, note }: RecipeIngredient['substitutions'][number]) => (note ? `${text} (${note})` : text)
 function setSwap(position: number, event: Event) {

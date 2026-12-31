@@ -175,7 +175,7 @@ test('a new ingredient is only stored with the recipe, and saving waits until it
   await vi.waitFor(() => expect(page.find('input.text').exists()).toBe(true))
   await field('Name').setValue('Zorb bowl')
   await page.find('input.text').setValue('zorb 3 cups')
-  await page.find('input.text').trigger('change')
+  await page.find('input.text').trigger('focusout')
   await press('Not an ingredient yet: zorb')
   await press('Add zorb to the recipe')
   await submit()

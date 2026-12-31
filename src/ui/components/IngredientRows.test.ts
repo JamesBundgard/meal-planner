@@ -109,6 +109,84 @@ test('another word for a known ingredient stays in the line, and finds it from t
   expect(form.entries.map(({ ingredientId }) => ingredientId)).toEqual(['rice', 'rice'])
 })
 
+test('correcting the text to a known ingredient closes its part, and keeps what was set there', async () => {
+  const { type, press, field, wrapper, texts, inputs, shown } = open()
+  await type('2 cups zorb')
+  await press('Not an ingredient yet')
+  await press('More zorb')
+  await field('Preparation').setValue('rinsed')
+  await wrapper.get('[aria-label="New substitution"]').setValue('1 onion')
+  await type('2 cups rice', 0)
+  expect(wrapper.find('.editor').exists()).toBe(false)
+  expect(texts()).toEqual(['2¼ cups rice, rinsed'])
+  expect(shown()).toEqual(['Ricerinsed · or 1 onion | 2¼ cups'])
+  expect(document.activeElement).toBe(inputs()[0]!.element)
+})
+
+test('a new amount in the corrected text wins', async () => {
+  const { type, press, texts, wrapper } = open()
+  await type('2 cups zorb')
+  await press('Not an ingredient yet')
+  await press('More zorb')
+  await type('5 cups rice', 0)
+  expect(texts()).toEqual(['5 cups rice'])
+  expect(wrapper.find('.editor').exists()).toBe(false)
+})
+
+test('text that still fits nothing keeps its part open, with the new name and what was set', async () => {
+  const { type, press, field, wrapper, form } = open()
+  await type('2 cups zorb')
+  await press('Not an ingredient yet')
+  await press('More zorb')
+  await field('Preparation').setValue('rinsed')
+  await type('2 cups zorp', 0)
+  expect(field('Ingredient').element).toHaveProperty('value', 'zorp')
+  expect(field('Preparation').element).toHaveProperty('value', 'rinsed')
+  expect(wrapper.get<HTMLInputElement>('.amount-control input').element.value).toBe('2¼')
+  await press('Add zorp to the recipe')
+  expect(form).toMatchObject({ created: [{ id: 'zorp' }], aliases: [], entries: [{ text: '2¼ cups zorp, rinsed' }] })
+})
+
+test('a press in the part right after correcting the text counts for the corrected line', async () => {
+  const { type, press, inputs, button, form, texts, wrapper, shown } = open()
+  /** Presses a button while the cursor is still in the text, as people do. */
+  const leaveTo = async (text: string, label: string) => {
+    inputs()[0]!.element.focus()
+    await inputs()[0]!.setValue(text)
+    ;(button(label)!.element as HTMLElement).focus()
+    await flushPromises()
+    await press(label)
+  }
+  await type('2 cups zorb')
+  await press('Not an ingredient yet')
+  await leaveTo('2 cups rice', 'Add zorb to the recipe')
+  expect(form).toMatchObject({ created: [], aliases: [] })
+  expect(texts()).toEqual(['2 cups rice'])
+  expect(wrapper.find('.editor').exists()).toBe(false)
+
+  await type('1 zorb')
+  await press('Not an ingredient yet')
+  await leaveTo('1 onion', 'Remove zorb')
+  expect(texts()).toEqual(['2 cups rice'])
+
+  // The part is gone when the text became two ingredients.
+  await type('1 zorb')
+  await press('Not an ingredient yet')
+  await leaveTo('salt and pepper', 'Add zorb to the recipe')
+  expect(shown()).toEqual(['Rice | 2 cups', 'Salt | ', 'Pepper | '])
+  expect(form.created).toEqual([])
+})
+
+test('leaving the corrected text for its red icon goes to the pencil', async () => {
+  const { type, inputs, button } = open()
+  await type('1 zorb')
+  inputs()[0]!.element.focus()
+  await inputs()[0]!.setValue('1 onion')
+  ;(button('Not an ingredient yet')!.element as HTMLElement).focus()
+  await flushPromises()
+  expect(document.activeElement).toBe(button('Edit Onions')!.element)
+})
+
 test('the trash drops a line that was not accepted', async () => {
   const { form, type, press, shown, inputs } = open('1 onion')
   await type('1 zorb')
@@ -170,6 +248,7 @@ test('a line with two ingredients becomes two rows, and an emptied one goes', as
 test('moving a row keeps it open, and what is being typed', async () => {
   const { inputs, press, shown, button } = open('1 onion', '1 cup rice')
   await inputs()[0]!.setValue('3 zorbs')
+  await inputs()[0]!.trigger('focusout')
   await press('Edit Rice')
   await press('Move up Rice')
   expect(shown()).toEqual(['Rice | 1 cup', 'Onions | 1', '! 3 zorbs'])

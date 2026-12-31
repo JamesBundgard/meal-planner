@@ -40,8 +40,8 @@ const stored = new Set(keys.value.slice(0, -1))
 const isWaiting = (key: number, entry: RecipeIngredient) => isUnmatched(entry) && !stored.has(key)
 const nameOf = ({ ingredientId = '', text }: RecipeIngredient) => index.value.byId.get(ingredientId)?.name ?? (nameIn(text) || text)
 
-/** Puts what a line says in place of its row. What people chose for the row stays when it still fits. */
-function read(row: number): number {
+/** Puts what a line says in place of its row. What people chose for the row stays when it still fits. A line with a known ingredient closes its part, unless people are going on there: `stay`. */
+function read(row: number, stay = false): number {
   const key = keys.value[row]!
   const text = typed.value.get(key)
   typed.value.delete(key)
@@ -53,6 +53,10 @@ function read(row: number): number {
   if (first && old) {
     first.substitutions = old.substitutions
     if (!first.ingredientId && old.ingredientId && nameIn(old.text) === nameIn(first.text)) first.ingredientId = old.ingredientId
+  }
+  if (first && open.value === key && found.length === 1) {
+    found[0] = editor.value?.[0]?.take(first) ?? first
+    if (!isUnmatched(first) && !stay) open.value = undefined
   }
   entries.value.splice(row, old ? 1 : 0, ...found)
   // The first one keeps the row. The empty row became an ingredient, so it needs a new one after it.
@@ -69,6 +73,30 @@ async function focus(row: number, selector = '.icon-button') {
   const found = item?.querySelector<HTMLElement>(selector) ?? item?.querySelector<HTMLElement>('input.text')
   found?.focus()
   return found
+}
+
+/**
+ * Reads a line when people leave it. When they press something in the line's own part, that waits for `settle`: the part would
+ * change or go before the press is over, and the press would be lost.
+ */
+async function leave(row: number, event: FocusEvent) {
+  const item = (event.target as HTMLElement).closest('li')
+  const to = event.relatedTarget as HTMLElement | null
+  const isInRow = !!to && !!item?.contains(to)
+  // Another window or app came in front, and the cursor is still here.
+  if (!document.hasFocus() || (isInRow && to.closest('.editor'))) return
+  read(row)
+  await nextTick()
+  if (isInRow && !to.isConnected) focus(row)
+}
+
+/** Reads the line before a press in its part counts, so that it counts for the new text. Without the part there is nothing to press. */
+function settle(row: number, event: Event) {
+  const key = open.value
+  read(row, true)
+  if (open.value === key) return
+  event.stopPropagation()
+  focus(row)
 }
 
 async function enter(row: number) {
@@ -157,7 +185,7 @@ defineExpose({ finish })
           <input
             class="field text" :aria-label="entry ? `Ingredient ${row + 1}` : 'New ingredient'" autocomplete="off" enterkeyhint="next" :aria-invalid="entry ? true : undefined"
             :placeholder="entry ? '' : 'Add an ingredient'" :value="typed.get(key) ?? entry?.text ?? ''"
-            @input="typed.set(key, ($event.target as HTMLInputElement).value)" @change="read(row)"
+            @input="typed.set(key, ($event.target as HTMLInputElement).value)" @focusout="leave(row, $event)"
             @keydown.enter.prevent="enter(row)" @paste="paste($event, row)"
           />
           <IconButton
@@ -169,7 +197,8 @@ defineExpose({ finish })
           {{ open === key ? 'Add this ingredient or close this part first.' : `“${nameOf(entry)}” is not in your ingredients yet. Press the red icon to add it, or empty the line.` }}
         </p>
         <IngredientEditor
-          v-if="entry && open === key" ref="editor" :key="entry.text" :entry="entry" :index="index" :is-new="isUnmatched(entry)"
+          v-if="entry && open === key" ref="editor" :entry="entry" :index="index"
+          @click.capture="settle(row, $event)" @change.capture="settle(row, $event)" @focusout.capture="settle(row, $event)"
           @accept="(changed, extra) => accept(row, changed, extra)" @remove="remove(row)"
         >
           <IconButton v-if="row > 0" class="move" icon="up" :label="`Move up ${nameOf(entry)}`" @click="move(row)" />
