@@ -100,7 +100,7 @@ test('a ticked staple stays ticked, because its amount does not matter', async (
 test('removed items stay away until more is needed or they are shown again', async () => {
   await tick('yellow-onions')
   await tick('corn-tortillas')
-  await clearChecked()
+  await clearChecked({ week: WEEK })
   expect(Object.keys(await amounts())).toEqual(['ground-beef', 'salt'])
   await serve(8)
   expect(await find('yellow-onions')).toMatchObject({ isChecked: false })
@@ -201,7 +201,7 @@ test('changes back and forth bring a tick back', async () => {
   // Nothing needs either item for a moment.
   for (const date of [WEEK, TUESDAY]) await drop(date)
   expect(await listWeeks(WEEK)).toEqual([])
-  await clearChecked()
+  await clearChecked({ week: WEEK })
   await plan(WEEK, 'Chili')
   await plan(TUESDAY, 'Tacos')
   expect(await find('yellow-onions')).toMatchObject({ isChecked: true })

@@ -15,7 +15,7 @@ const rows = computed(() =>
     if ('text' in item) return { id: item.id, typed: item, title: item.text, order: item.key.kind === 'ingredient' ? item.key.id : item.text }
     const name = nameFor(item)
     const title = name.charAt(0).toUpperCase() + name.slice(1)
-    return { id: keyText(item.key), item, title, amount: item.isStaple ? '' : formatAmounts(item.amounts), order: name }
+    return { id: `${item.week} ${keyText(item.key)}`, item, title, amount: item.isStaple ? '' : formatAmounts(item.amounts), order: name }
   }).sort((a, b) => a.order.localeCompare(b.order, undefined, { sensitivity: 'base' })),
 )
 </script>
@@ -24,7 +24,7 @@ const rows = computed(() =>
   <ul>
     <template v-for="{ id, item, typed, title, amount } in rows" :key="id">
       <TypedItem v-if="typed" :item="typed" />
-      <ShoppingRow v-else :title="title" :amount="amount" :checked="item.isChecked" :toggle="() => act(() => setBought(item.week, item.key, !item.isChecked))">
+      <ShoppingRow v-else :id="id" :title="title" :amount="amount" :checked="item.isChecked" :toggle="() => act(() => setBought(item.week, item.key, !item.isChecked))">
         <PlannedDetails :item="item" />
       </ShoppingRow>
     </template>

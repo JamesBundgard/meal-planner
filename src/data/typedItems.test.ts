@@ -17,8 +17,10 @@ test('trims text and ignores blank input', async () => {
 test('clears only checked items', async () => {
   await addTyped('Milk')
   await addTyped('Eggs')
-  await checkTyped((await listTyped()).find(({ text }) => text === 'Milk')!.id, true)
-  await clearChecked()
+  const ids = (await listTyped()).map(({ id }) => id)
+  const milk = (await listTyped()).find(({ text }) => text === 'Milk')!
+  await checkTyped(milk.id, true)
+  await clearChecked({ typedIds: ids })
   expect(await texts()).toEqual(['Eggs'])
 })
 

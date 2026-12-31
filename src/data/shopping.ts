@@ -98,11 +98,12 @@ export async function takeOff(week: string, key: ItemKey): Promise<void> {
   })
 }
 
-/** Takes all ticked items off the list, typed ones for good. */
-export async function clearChecked(thisWeek?: string): Promise<void> {
+/** Takes the ticked items of a week off its list. Typed ones, by their ids, go for good. */
+export async function clearChecked({ week: wanted, typedIds = [] }: { week?: string; typedIds?: string[] }): Promise<void> {
   await db.transaction('rw', [...forPurchases, db.choices, db.typedItems], async () => {
-    await db.typedItems.filter(({ checked }) => checked).delete()
-    for (const { week, items } of await listWeeks(thisWeek)) {
+    await db.typedItems.where('id').anyOf(typedIds).and(({ checked }) => checked).delete()
+    for (const { week, items } of wanted ? await listWeeks(wanted) : []) {
+      if (week !== wanted) continue
       const ids = items.filter(({ isChecked }) => isChecked).map(({ key }) => purchaseId(week, key))
       await db.purchases.where('id').anyOf(ids).modify({ removed: true })
     }

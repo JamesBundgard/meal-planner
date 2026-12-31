@@ -27,7 +27,7 @@ async function save() {
 </script>
 
 <template>
-  <ShoppingRow :title="item.text" :checked="item.checked" :toggle="() => act(() => checkTyped(item.id, !item.checked))">
+  <ShoppingRow :id="item.id" :title="item.text" :checked="item.checked" :toggle="() => act(() => checkTyped(item.id, !item.checked))">
     <dl v-if="equivalents.length"><EquivalentAmounts :equivalents="equivalents" /></dl>
     <form v-if="draft !== undefined" @submit.prevent="save" @keydown.esc="draft = undefined">
       <input ref="field" v-model="draft" aria-label="Item" autocomplete="off" enterkeyhint="done" />
