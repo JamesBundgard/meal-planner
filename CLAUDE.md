@@ -29,7 +29,7 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 - These stay words: the three tabs, "Plans", "Use", "Save", and the answers and choices where a mistake costs something: Overwrite, Replace, Keep mine, Merge, Move, Delete.
 - An icon without words is an `IconButton`. Its label says what it does and to what, such as "Add lunch on Tuesday". It is about 44 px, and the focus ring and the contrast have to stay visible. A page without a title on screen still has an `h1` with the class `spoken`.
 - Icons come from Lucide. Only the ones in use are copied into `src/ui/icons.ts`, named by what they mean here. Breakfast is an egg, lunch a hamburger, dinner a fork and knife, and "other" a plus: the user chose them. The licence is in `public/icon-licenses.txt`, and has to stay.
-- Monday to Friday with only a dinner each fit on the user's phone without scrolling, also when all names take two lines. So there are no lines between the days. Measure it when you change the Week page.
+- Monday to Friday with only a dinner each fit above the tabs in 360 x 740 without scrolling, also when all names take two lines. So there are no lines between the days. The phone is 780 high, but the user wants it to fit in 740. Measure it when you change the Week page.
 - The "Plans" page starts with folded collections: the user wants to choose a collection first, and then a plan. Plans show as large cards with their pictures, title and meals, not as a compact list. The user likes seeing them.
 - What folds has a `FoldButton` above it.
 - A tap on a meal opens its recipe. ⋮ opens what can be changed about the meal, with a small map of the week to move it.
