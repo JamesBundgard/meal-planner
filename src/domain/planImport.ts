@@ -1,4 +1,6 @@
 import type { Collection } from './collection'
+import { matchHomeItems, type HomeConflict, type HomeDecision } from './homeImport'
+import type { HomeItem } from './home'
 import type { Ingredient } from './ingredient'
 import type { Library, Week } from './libraryFile'
 import type { Meal } from './meal'
@@ -21,6 +23,7 @@ export interface Stored {
   ownAmounts: WeekOwnAmount[]
   typedItems: TypedItem[]
   choices: ItemChoice[]
+  home: HomeItem[]
   /** By recipe id. Only those of picturesToCompare have to be there, because pictures are large. */
   images: ReadonlyMap<string, string>
 }
@@ -35,6 +38,7 @@ export interface Writes {
   weeks: Week[]
   typedItems: TypedItem[]
   choices: ItemChoice[]
+  home: HomeItem[]
 }
 
 export interface ImportResult extends LibraryResult {
@@ -43,15 +47,20 @@ export interface ImportResult extends LibraryResult {
   weeksReplaced: string[]
   weeksKept: string[]
   itemsAdded: number
+  /** Food at home: how many, and the names of those that the file has too, but different. */
+  homeAdded: number
+  homeReplaced: string[]
+  homeKept: string[]
 }
 
 export interface ImportOptions {
   decision?: Decision
   weekDecision?: WeekDecision
+  homeDecision?: HomeDecision
   newId?: () => string
 }
 
-export type ImportPlan = { conflicts: Conflicts } | { weekConflicts: WeekConflict[] } | { result: ImportResult; writes: Writes }
+export type ImportPlan = { conflicts: Conflicts } | { weekConflicts: WeekConflict[] } | { homeConflicts: HomeConflict[] } | { result: ImportResult; writes: Writes }
 
 /** The ids of stored recipes whose pictures an import may compare. */
 export function picturesToCompare(file: Library, recipes: Recipe[]): string[] {
@@ -76,9 +85,10 @@ function keepOwn(makeDraft: (keep: ReadonlySet<string>) => ImportDraft): ImportD
 
 /**
  * Works out what an import would do. When it would replace something that `decision` does not cover, the answer says
- * what. After that it does the same for weeks and `weekDecision`.
+ * what. After that it does the same for weeks and
+ * `weekDecision`, and then for the food at home and `homeDecision`.
  */
-export function planImport(file: Library, stored: Stored, { decision, weekDecision, newId = () => crypto.randomUUID() }: ImportOptions = {}): ImportPlan {
+export function planImport(file: Library, stored: Stored, { decision, weekDecision, homeDecision, newId = () => crypto.randomUUID() }: ImportOptions = {}): ImportPlan {
   const { library, added, ids: ownIngredients } = matchIngredients(file, stored.ingredients)
   const known = tagsIn(stored.recipes)
   library.recipes = library.recipes.map((recipe) => ({ ...recipe, tags: cleanTags(recipe.tags, known) }))
@@ -92,7 +102,7 @@ export function planImport(file: Library, stored: Stored, { decision, weekDecisi
       conflicts.plans.every(({ id }) => decision?.plans.some((plan) => plan.id === id)) &&
       conflicts.recipes.every(({ id }) => decision?.recipes.some((recipe) => recipe.id === id))
     // What a file has for weeks and lists is added, whatever people decide about recipes.
-    const hasMore = [file.weeks, file.typedItems, file.choices].some((list) => list?.length)
+    const hasMore = [file.weeks, file.typedItems, file.choices, file.home].some((list) => list?.length)
     if (!seen) return { conflicts: { ...conflicts, canKeep: conflicts.canKeep || hasMore } }
   }
 
@@ -106,6 +116,9 @@ export function planImport(file: Library, stored: Stored, { decision, weekDecisi
   if (weekDecision !== 'keep' && !matches.conflicts.every(({ start }) => weekDecision?.some((week) => week.start === start))) {
     return { weekConflicts: matches.conflicts }
   }
+  const home = matchHomeItems(file.home ?? [], stored.home, own.ingredient, new Map([...file.ingredients, ...stored.ingredients].map(({ id, name }) => [id, name])))
+  if (homeDecision !== 'keep' && !home.conflicts.every(({ id }) => homeDecision?.some((item) => item.id === id))) return { homeConflicts: home.conflicts }
+  const homeTaken = [...home.added, ...(homeDecision === 'keep' ? [] : home.different)]
   const replaced = weekDecision === 'keep' ? [] : matches.different
   const taken = [...matches.added, ...replaced]
   draft.addMissing(taken.flatMap(({ meals }) => meals.flatMap((meal) => (meal.kind === 'recipe' ? meal.recipeId : []))))
@@ -122,6 +135,7 @@ export function planImport(file: Library, stored: Stored, { decision, weekDecisi
   const typedItems = findNewItems(file.typedItems ?? [], stored.typedItems, newId)
     .map((item) => (item.ingredientId ? { ...item, ingredientId: own.ingredient(item.ingredientId) } : item))
   for (const { ingredientId } of typedItems) if (ingredientId) needed.add(ingredientId)
+  for (const { ingredientId } of homeTaken) needed.add(ingredientId)
 
   return {
     result: {
@@ -131,6 +145,9 @@ export function planImport(file: Library, stored: Stored, { decision, weekDecisi
       weeksReplaced: replaced.map(({ start }) => start),
       weeksKept: weekDecision === 'keep' ? matches.conflicts.map(({ start }) => start) : [],
       itemsAdded: typedItems.length,
+      homeAdded: home.added.length,
+      homeReplaced: homeDecision === 'keep' ? [] : home.conflicts.map(({ name }) => name),
+      homeKept: homeDecision === 'keep' ? home.conflicts.map(({ name }) => name) : [],
     },
     writes: {
       ingredients: added.filter(({ id }) => needed.has(id) || !offered.has(id)),
@@ -141,6 +158,7 @@ export function planImport(file: Library, stored: Stored, { decision, weekDecisi
       weeks: placeWeeks(taken, file, own, stored.meals, newId),
       typedItems,
       choices: addChoices(file.choices ?? [], stored.choices),
+      home: homeTaken,
     },
   }
 }

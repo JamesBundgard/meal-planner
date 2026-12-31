@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue'
 import { hasTags, tagsIn } from '../../domain/tags'
+import AppIcon from './AppIcon.vue'
 import CollectionSelect from './CollectionSelect.vue'
 
 /** `matches` are the recipes that the search and the filters leave. Only tags that some of them have are offered. */
@@ -10,6 +11,8 @@ const chosen = defineModel<string[]>('tags', { required: true })
 
 const others = computed(() => tagsIn(props.matches).filter((tag) => !hasTags({ tags: chosen.value }, [tag])))
 const isChosen = (tag: string) => chosen.value.includes(tag)
+/** Only recipes that use something at home. */
+const atHome = defineModel<boolean>('atHome', { required: true })
 const row = useTemplateRef('row')
 
 function toggle(tag: string) {
@@ -21,6 +24,7 @@ function toggle(tag: string) {
 
 <template>
   <div ref="row" class="filters">
+    <button type="button" class="chip home" aria-label="Use what is at home" title="Use what is at home" :aria-pressed="atHome" @click="atHome = !atHome"><AppIcon name="home" /></button>
     <CollectionSelect v-model="collectionId" all />
     <div v-if="chosen.length || others.length" class="tags" role="group" aria-label="Filter by tags">
       <button v-for="tag in [...chosen, ...others]" :key="tag" type="button" class="chip" :aria-pressed="isChosen(tag)" @click="toggle(tag)">{{ tag }}</button>
@@ -33,6 +37,8 @@ function toggle(tag: string) {
 .filters { display: flex; gap: 0.5rem; margin: 0.5rem -1rem 0; padding: 0.25rem 1rem; overflow-x: auto; scrollbar-width: none; }
 .tags { flex-wrap: nowrap; }
 .chip { flex: none; max-width: 16rem; min-height: 2.75rem; }
+.home { display: inline-flex; align-items: center; }
+.home .icon { width: 1.25rem; }
 .filters :deep(select) { flex: none; width: auto; max-width: 11rem; min-height: 2.75rem; padding: 0 0.5rem; border-radius: 1.375rem; }
 /* A mouse can't swipe. */
 @media (min-width: 48rem) {

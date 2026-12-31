@@ -108,7 +108,7 @@ test('ticked items go to the cart together after a pause, and come back from the
   await vi.waitFor(() => expect(page.get('.cart').text()).toBe('In the cart 1'), 3000)
   await expectList(['Eggs', 'Soap', 'Milk ✓'].sort((a, b) => Number(a.includes('✓')) - Number(b.includes('✓'))))
 
-  await press('Take everything in the cart off')
+  await press('Move everything in the cart')
   await expectList(['Eggs', 'Soap'])
   expect(page.find('.cart').exists()).toBe(false)
   expect((await db.typedItems.toArray()).map(({ text }) => text).sort()).toEqual(['Eggs', 'Soap'])
@@ -132,7 +132,7 @@ test('staples and typed items count like the others, and a cleared cart can be s
 
   // Each week has its own cart. This opens and clears that of the second one.
   await press('In the cart')
-  await press('Take everything in the cart off')
+  await press('Move everything in the cart')
   await vi.waitFor(() => expect(progress()).toEqual(['In the cart: 2 / 3', 'In the cart: 0 / 1']))
   expect(await db.typedItems.count()).toBe(1)
   await press('Show 1 removed item')

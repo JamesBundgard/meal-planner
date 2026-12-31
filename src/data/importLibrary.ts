@@ -1,4 +1,5 @@
 import { addDays } from '../domain/dates'
+import type { HomeConflict } from '../domain/homeImport'
 import type { Library } from '../domain/libraryFile'
 import { picturesToCompare, planImport, type ImportOptions, type ImportResult, type Stored } from '../domain/planImport'
 import type { Conflicts } from '../domain/recipeImport'
@@ -21,6 +22,7 @@ async function readStored(file: Library): Promise<Stored> {
     ownAmounts: await db.ownAmounts.toArray(),
     typedItems: await db.typedItems.toArray(),
     choices: await db.choices.toArray(),
+    home: await db.home.toArray(),
   }
 }
 
@@ -28,7 +30,7 @@ async function readStored(file: Library): Promise<Stored> {
 export async function importLibrary(
   file: Library,
   options: ImportOptions = {},
-): Promise<ImportResult | { conflicts: Conflicts } | { weekConflicts: WeekConflict[] }> {
+): Promise<ImportResult | { conflicts: Conflicts } | { weekConflicts: WeekConflict[] } | { homeConflicts: HomeConflict[] }> {
   return db.transaction('rw', db.tables, async () => {
     const plan = planImport(file, await readStored(file), options)
     if (!('writes' in plan)) return plan
@@ -54,6 +56,7 @@ export async function importLibrary(
     }
     await db.typedItems.bulkPut(writes.typedItems)
     await db.choices.bulkPut(writes.choices)
+    await db.home.bulkPut(writes.home)
     return result
   })
 }

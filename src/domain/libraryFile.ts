@@ -1,6 +1,7 @@
 import * as v from 'valibot'
 import { CollectionSchema, placeKey } from './collection'
 import { addDays, DaySchema, weekStart } from './dates'
+import { HomeItemSchema } from './home'
 import { IngredientSchema } from './ingredient'
 import { keyText, type ItemKey } from './itemKey'
 import { checkPlaces, MealSchema } from './meal'
@@ -30,7 +31,7 @@ export const WeekSchema = v.pipe(
 )
 export type Week = v.InferOutput<typeof WeekSchema>
 
-/** The JSON file format for recipes, their pictures and plans. An export of everything also has the weeks and shopping lists. */
+/** The JSON file format for recipes, their pictures and plans. An export of everything also has the weeks, shopping lists and food at home. */
 export const LibrarySchema = v.object({
   format: v.literal('meal-planner-library'),
   version: v.literal(3),
@@ -46,6 +47,8 @@ export const LibrarySchema = v.object({
   weeks: v.optional(v.array(WeekSchema)),
   typedItems: v.optional(v.array(TypedItemSchema)),
   choices: v.optional(v.array(ItemChoiceSchema)),
+  /** The food at home. Missing in files from before it could be stored. */
+  home: v.optional(v.array(HomeItemSchema)),
 })
 export type Library = v.InferOutput<typeof LibrarySchema>
 
@@ -68,7 +71,7 @@ function findRecipeProblem(recipes: unknown): string | undefined {
 }
 
 /** What is wrong with how the parts of a file fit together, for people. Undefined when nothing is. */
-function findMismatch({ ingredients, recipes, collections, plans, weeks = [] }: Library): string | undefined {
+function findMismatch({ ingredients, recipes, collections, plans, weeks = [], home = [] }: Library): string | undefined {
   const findRepeat = (values: string[]) => values.find((value, index) => values.indexOf(value) !== index)
   const twice = findRepeat(recipes.map(({ id }) => id)) ?? findRepeat(collections.map(({ id }) => id)) ?? findRepeat(collections.map(({ name }) => nameKey(name)))
   if (twice !== undefined) return `The file uses “${twice}” for two recipes or two collections.`
@@ -81,6 +84,8 @@ function findMismatch({ ingredients, recipes, collections, plans, weeks = [] }: 
   if (ids.size < ingredients.length) return 'The file uses one id for two ingredients.'
   const lost = recipes.find((recipe) => [...ingredientIds(recipe)].some((id) => !ids.has(id)))
   if (lost) return `The recipe “${lost.name}” uses an ingredient that is not in the file.`
+  if (home.some(({ ingredientId }) => !ids.has(ingredientId))) return 'The food at home has an ingredient that is not in the file.'
+  if (!isUnique(home.map(({ ingredientId }) => ingredientId))) return 'The file has one ingredient twice in the food at home.'
   if (!isUnique(weeks.map(({ start }) => start)) || !isUnique(weeks.flatMap(({ meals }) => meals.map(({ id }) => id)))) return NOT_A_LIBRARY
   for (const { meals } of weeks) checkPlaces(meals)
   return undefined

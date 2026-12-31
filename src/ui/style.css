@@ -10,6 +10,7 @@
   --shade: light-dark(#bcd3c5, #40594b);
   --accent: light-dark(#24583f, #8fd0ac);
   --on-accent: light-dark(#ffffff, #10291c);
+  --warning: light-dark(#8a5200, #f2c063);
   --nav: calc(4rem + env(safe-area-inset-bottom));
   font: 1rem/1.5 system-ui, sans-serif;
 }
@@ -130,8 +131,8 @@ li span { min-width: 0; overflow-wrap: anywhere; }
 .item .open[aria-expanded='true'] .icon { transform: rotate(90deg); }
 .item label { flex: 1; gap: 0.625rem; min-width: 0; padding: 0.5rem 0; }
 .item .name { flex: 1; }
-.item .by-hand { display: inline-flex; color: var(--muted); }
-.item .by-hand .icon { width: 1rem; }
+.item .by-hand, .item .at-home { display: inline-flex; color: var(--muted); }
+.item .by-hand .icon, .item .at-home .icon { width: 1rem; }
 .item .amount { flex: 0 1 auto; max-width: 40%; font-weight: 600; text-align: right; }
 /* The margin makes the space around the box as wide as a thumb. The whole row ticks it too. */
 .item input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0.625rem 0.625rem 0.625rem 0; accent-color: var(--accent); }

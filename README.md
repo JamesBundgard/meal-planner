@@ -38,13 +38,14 @@ Exports are JSON files in the same format, with everything they need inside. The
 - **Export** on a recipe's page: the recipe, its picture and the ingredients it uses (`recipe-bean-chili.json`).
 - **Export** on a plan's page: the plan and every recipe it needs (`plan-quick-week.json`).
 - **Export** on a collection's page: its plans and recipes, and the recipes from other collections that its plans need (`collection-my-book.json`).
-- **Export everything** next to **Import files**: all recipes, pictures, plans, collections and ingredients, and all weeks and shopping lists (`meal-planner-2026-12-30.json`).
+- **Export everything** next to **Import files**: all recipes, pictures, plans, collections and ingredients, all weeks and shopping lists, and the food at home (`meal-planner-2026-12-30.json`).
 
-Only **Export everything** has weeks and shopping lists, in three optional parts:
+Only **Export everything** has weeks, shopping lists and the food at home, in four optional parts:
 
 - `weeks`: each week by its Monday (`start`), also past ones, with its `meals` and its `purchases`: what was bought or taken off the list. `ownAmounts`, which can be left out, has the amounts that people changed for that week. The rest of a list is worked out from the meals.
 - `typedItems`: shopping items that people added by hand, with an `ingredientId` and an `amount` where they have those. Older files have only their `text`.
 - `choices`: whether an item without an ingredient is a staple, and its section.
+- `home`: the food at home, each with an `ingredientId`, its `amounts` (empty when nobody said how much), the day it was `added` and, if someone set one, the day it `expires`.
 
 Importing an export straight back changes nothing. A plan's meal whose recipe was deleted is left out.
 
@@ -120,6 +121,7 @@ Weeks and shopping lists come after that, with a question of their own, so peopl
 - **A week with other meals or ticks** is replaced after a warning that names it, meals and ticks together. **Keep mine** leaves both as they are.
 - **Items added by hand** are added when they are not on the list yet. Those that are keep their own tick.
 - **Staple and section choices** are added where there is none yet.
+- **Food at home** is added when there is none of that ingredient here. When there is, with another amount or date, a question names it: **Replace** or **Keep mine**. What is only here stays (`src/domain/homeImport.ts`).
 
 Meals and items follow their recipes and ingredients when those have another id or name here (`src/domain/weekImport.ts`). When a week needs a recipe that is not here because its plan was left out, the recipe is added too. An import is all or nothing.
 
@@ -158,9 +160,21 @@ The list adds up what each week's recipes need, scaled to each meal's servings, 
 
 Items are grouped by store section, in the order of `SECTIONS` in `src/domain/sections.ts`. The first rule there that fits a new ingredient's name decides, and "Store section" in an opened item overrules it from then on. Items added by hand join the first week on the list.
 
-A ticked item moves to "In the cart", folded away below its list. The trash icon there takes everything in it off the list.
+A ticked item moves to "In the cart", folded away below its list. The home icon there takes everything in it off the list and puts it in Home, with today's date and the amounts shown (`moveToHome` in `src/data/home.ts`). A small home icon in a row says that some of it is at home already.
 
 The arrow on an item opens the recipes that use it, their substitutions, the same amount in another way when every recipe gives one, and the amount in metric or US units. These come from the recipes and meals as they are now.
+
+## Food at home
+
+**Home** has one entry for each ingredient. Buying or adding it again replaces the entry, and nothing is ever taken off or subtracted by itself.
+
+The home icon in front of the recipe filters finds recipes that use what is there (`src/domain/home.ts`). It counts different ingredients without staples and water, and a listed substitution counts for the ingredient that it replaces. The order is:
+
+1. The most matching ingredients.
+2. The highest score, the average over those ingredients of `0.6 x age + 0.4 x nearness`. `age` is the days since it was added and `nearness` is 30 minus the days until it expires. Both are kept between 0 and 30 and divided by 30.
+3. The name.
+
+Without an expiration date, a usual number of days for its store section counts from the day it was added: seafood 2, meat 3, prepared food 4, bread 5, produce 7, deli and dairy 14, other 30, frozen 90 and dry goods 365.
 
 ## The app as a page in Claude
 

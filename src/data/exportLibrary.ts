@@ -1,5 +1,6 @@
 import { placeKey } from '../domain/collection'
 import { toDay } from '../domain/dates'
+import type { HomeItem } from '../domain/home'
 import type { Library } from '../domain/libraryFile'
 import { withNames } from '../domain/meal'
 import { liveMeals, recipesOf, type Plan } from '../domain/plan'
@@ -36,8 +37,14 @@ interface Choice {
   filename: string
   recipes: Iterable<Recipe>
   plans: Plan[]
-  /** All ingredients and collections, and not only those that are in use, with the weeks and shopping lists. */
+  /** All ingredients and collections, and not only those that are in use, with the weeks, shopping lists and food at home. */
   all?: boolean
+}
+
+/** What is at home, of ingredients that are in the file too. */
+async function readHome(): Promise<HomeItem[]> {
+  const ids = new Set(await db.ingredients.toCollection().primaryKeys())
+  return (await db.home.toArray()).filter(({ ingredientId }) => ids.has(ingredientId))
 }
 
 const makeFile = (choose: (recipes: Recipe[], plans: Plan[]) => Choice | null): Promise<LibraryFile | null> =>
@@ -64,6 +71,7 @@ const makeFile = (choose: (recipes: Recipe[], plans: Plan[]) => Choice | null): 
           weeks: toWeeks(withNames(await db.meals.toArray(), names), (await db.purchases.toArray()).map(({ id: _, ...purchase }) => purchase), await db.ownAmounts.toArray()),
           typedItems: await db.typedItems.toArray(),
           choices: await db.choices.toArray(),
+          home: await readHome(),
         }),
       },
     }
@@ -96,8 +104,8 @@ export async function exportCollection(id: string): Promise<LibraryFile | null> 
 
 /** Whether there is anything to export. */
 export const hasContent = async (): Promise<boolean> =>
-  (await Promise.all([db.recipes, db.plans, db.meals, db.typedItems].map((table) => table.count()))).some((count) => count > 0)
+  (await Promise.all([db.recipes, db.plans, db.meals, db.typedItems, db.home].map((table) => table.count()))).some((count) => count > 0)
 
-/** All recipes, plans, collections and ingredients, with all weeks and shopping lists. */
+/** All recipes, plans, collections and ingredients, with all weeks, shopping lists and food at home. */
 export const exportEverything = () =>
   makeFile((recipes, plans) => ({ filename: `meal-planner-${toDay(new Date())}.json`, recipes, plans, all: true }))

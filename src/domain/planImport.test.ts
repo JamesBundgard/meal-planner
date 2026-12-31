@@ -7,7 +7,7 @@ import type { Recipe } from './recipe'
 const recipe = (id: string, notes = ''): Recipe => ({ id, collectionId: 'saved', name: id, servings: 2, ingredients: [], steps: [], link: '', notes, tags: [] })
 const file = (more: Partial<Library>): Library => ({ format: 'meal-planner-library', version: 3, ingredients: [], recipes: [], images: {}, collections: [SAVED], plans: [], ...more })
 const stored = (more: Partial<Stored> = {}): Stored =>
-  ({ ingredients: [], recipes: [], collections: [SAVED], plans: [], meals: [], purchases: [], ownAmounts: [], typedItems: [], choices: [], images: new Map(), ...more })
+  ({ ingredients: [], recipes: [], collections: [SAVED], plans: [], meals: [], purchases: [], ownAmounts: [], typedItems: [], choices: [], home: [], images: new Map(), ...more })
 
 test('works out what to write, without a database', () => {
   const plan = planImport(file({ recipes: [recipe('chili')] }), stored())

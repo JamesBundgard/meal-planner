@@ -29,7 +29,7 @@ function goTo(id: string) {
 
 const remove = () => act(async () => {
   // One that recipes use can't be deleted, so then there is nothing to ask.
-  if (!found.value?.recipes.length && !(await ask(`Delete “${found.value!.ingredient.name}”?`, 'Delete'))) return
+  if (!found.value?.recipes.length && !(await ask(`Delete “${found.value!.ingredient.name}”?${found.value!.isAtHome ? ' It is also removed from Home.' : ''}`, 'Delete'))) return
   await deleteIngredient(props.id)
   returnTo(router, '/recipes/ingredients')
 })

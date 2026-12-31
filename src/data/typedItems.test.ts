@@ -4,8 +4,9 @@ import { beforeEach, expect, test } from 'vitest'
 import { makeIngredient } from '../domain/ingredient'
 import { formatAmounts } from '../ui/formatAmounts'
 import { db, PlannerDb } from './db'
+import { moveToHome } from './home'
 import { deleteIngredient, mergeIngredient } from './ingredients'
-import { addItem, checkTyped, clearChecked, listTyped, removeTyped, setTypedAmount } from './shopping'
+import { addItem, checkTyped, listTyped, removeTyped, setTypedAmount } from './shopping'
 import { addText, reset } from './testing'
 
 beforeEach(reset)
@@ -22,11 +23,11 @@ test('a new ingredient is found the next time, also in another spelling', async 
   expect(await db.ingredients.count()).toBe(1)
 })
 
-test('clears only checked items, and removes one', async () => {
+test('moves only checked items, and removes one', async () => {
   for (const text of ['Milk', 'Eggs', 'Bread']) await addText(text)
   const [milk, eggs, bread] = await listTyped()
   await checkTyped(milk!.id, true)
-  await clearChecked({ typedIds: [milk!.id, eggs!.id, bread!.id] })
+  await moveToHome({ typedIds: [milk!.id, eggs!.id, bread!.id] })
   await removeTyped(bread!.id)
   expect(await shown()).toEqual(['Eggs'])
 })

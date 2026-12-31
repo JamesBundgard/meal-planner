@@ -4,7 +4,7 @@ import { hold } from '../cart'
 import AppIcon from './AppIcon.vue'
 
 /** `id` tells it apart from the rows of all lists. `toggle` says whether the change was stored. */
-const props = defineProps<{ id: string; title: string; amount?: string; byHand?: boolean; checked: boolean; toggle: () => Promise<boolean> }>()
+const props = defineProps<{ id: string; title: string; amount?: string; atHome?: boolean; byHand?: boolean; checked: boolean; toggle: () => Promise<boolean> }>()
 /** Whether its details show. */
 const emit = defineEmits<{ open: [isOpen: boolean] }>()
 
@@ -31,6 +31,7 @@ async function change(event: Event) {
       </button>
       <label :class="{ checked }">
         <span class="name">{{ title }}</span>
+        <span v-if="atHome" class="at-home" title="You have this at home"><AppIcon name="home" /><span class="spoken">You have this at home</span></span>
         <span v-if="byHand" class="by-hand" title="Added by hand"><AppIcon name="byHand" /><span class="spoken">added by hand</span></span>
         <span v-if="amount" class="amount">{{ amount }}</span>
         <input type="checkbox" :checked="checked" @change="change" />

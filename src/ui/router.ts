@@ -2,6 +2,7 @@ import { createRouter, type RouterHistory } from 'vue-router'
 import { scrollBehavior } from './scroll'
 import CollectionsView from './views/CollectionsView.vue'
 import CollectionView from './views/CollectionView.vue'
+import HomeView from './views/HomeView.vue'
 import IngredientsView from './views/IngredientsView.vue'
 import IngredientView from './views/IngredientView.vue'
 import PlansView from './views/PlansView.vue'
@@ -29,6 +30,7 @@ export const createAppRouter = (history: RouterHistory) => createRouter({
     { path: '/recipes/:id', component: RecipeView, props: true },
     { path: '/recipes/:id/edit', component: RecipeEditView, props: true },
     { path: '/shopping', component: ShoppingView },
+    { path: '/home', component: HomeView },
     { path: '/:rest(.*)*', redirect: '/week' },
   ],
 })

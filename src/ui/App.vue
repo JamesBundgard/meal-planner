@@ -14,6 +14,7 @@ const tabs = [
   { to: '/week', label: 'Week', icon: 'week' },
   { to: '/recipes', label: 'Recipes', icon: 'recipes' },
   { to: '/shopping', label: 'Shopping', icon: 'shopping' },
+  { to: '/home', label: 'Home', icon: 'home' },
 ] as const
 /** Plans belong to the week that waits for one, or else to their collection. */
 const section = computed(() => (/^\/(collections|plans)\b/.test(route.path) ? (route.query.week || route.path === '/plans' ? '/week' : '/recipes') : route.path))

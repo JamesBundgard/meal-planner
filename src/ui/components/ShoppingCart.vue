@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { clearChecked, type ListedItem, type ListedTyped } from '../../data/shopping'
+import { moveToHome } from '../../data/home'
+import { type ListedItem, type ListedTyped } from '../../data/shopping'
+import { sayWithUndo } from '../message'
 import { act } from '../useAction'
+import { count } from '../words'
 import FoldButton from './FoldButton.vue'
 import IconButton from './IconButton.vue'
 import ShoppingItems from './ShoppingItems.vue'
@@ -10,13 +13,16 @@ import ShoppingItems from './ShoppingItems.vue'
 const props = defineProps<{ items: (ListedItem | ListedTyped)[]; week?: string }>()
 const open = ref(false)
 
-const clear = () => act(() => clearChecked({ week: props.week, typedIds: props.items.flatMap((item) => ('text' in item ? item.id : [])) }))
+const move = () => act(async () => {
+  const moved = await moveToHome({ week: props.week, typedIds: props.items.flatMap((item) => ('text' in item ? item.id : [])) })
+  sayWithUndo(`Moved ${count(moved.count, 'item')} to Home`, moved.undo)
+})
 </script>
 
 <template>
   <div class="cart">
     <FoldButton v-model="open" :count="items.length">In the cart</FoldButton>
-    <IconButton v-if="open" icon="remove" label="Take everything in the cart off the list" @click="clear" />
+    <IconButton v-if="open" icon="home" label="Move everything in the cart to Home" @click="move" />
   </div>
   <ShoppingItems v-if="open" :items="items" />
 </template>

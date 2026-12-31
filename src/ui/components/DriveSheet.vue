@@ -105,7 +105,7 @@ const leave = () =>
           <p v-if="file">In Google Drive: {{ file.name }}<br /><small>{{ describe(file) }}</small></p>
           <p v-else>There is no export from this app in your Google Drive yet.</p>
         </template>
-        <p v-else-if="!connected">Keeps your recipes, pictures, plans, collections, weeks and shopping lists in one file in your Google Drive. The app can only see files that it made itself.</p>
+        <p v-else-if="!connected">Keeps your recipes, pictures, plans, collections, weeks, shopping lists and the food at home in one file in your Google Drive. The app can only see files that it made itself.</p>
         <p v-if="exportedAt"><small>Last exported from this browser: {{ formatTime(exportedAt) }}</small></p>
         <p v-else-if="connected"><small>Never exported from this browser.</small></p>
 

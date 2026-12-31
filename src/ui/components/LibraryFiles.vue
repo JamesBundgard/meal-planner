@@ -2,23 +2,31 @@
 import { computed, ref, useTemplateRef } from 'vue'
 import { exportEverything, hasContent as readHasContent } from '../../data/exportLibrary'
 import { CLIENT_ID } from '../../drive/auth'
+import type { HomeItem } from '../../domain/home'
 import { formatWeek } from '../formatDates'
+import { homeAmount, homeDate } from '../formatHome'
 import type { IconName } from '../icons'
 import { useLibraryImport } from '../useLibraryImport'
 import { useLiveQuery } from '../useLiveQuery'
+import { useToday } from '../useToday'
 import { count } from '../words'
 import AppSheet from './AppSheet.vue'
 import DriveSheet from './DriveSheet.vue'
 import ExportSheet from './ExportSheet.vue'
 
 /** Import, export and Google Drive. The page decides where the actions go. Their questions and results show here. */
-const { busy, outcomes, question, weekQuestion, load } = useLibraryImport()
+const { busy, outcomes, question, weekQuestion, homeQuestion, load } = useLibraryImport()
 const hasContent = useLiveQuery(readHasContent)
 const driveOpen = ref(false)
 const exporting = ref(false)
 const input = useTemplateRef('input')
 /** Without a client ID, only development says how to set it up. */
 const hasDrive = Boolean(CLIENT_ID) || import.meta.env.DEV
+
+/** Both dates, because either can be what is different. */
+const describe = (item: HomeItem) =>
+  [homeAmount(item) || 'no amount', homeDate({ ...item, expires: undefined }, today.value).label, item.expires && homeDate(item, today.value).label].filter(Boolean).join(', ')
+const today = useToday()
 
 const actions = computed(() => {
   const all: { icon: IconName; label: string; run: () => void }[] = [{ icon: 'import', label: 'Import files', run: () => input.value?.click() }]
@@ -101,6 +109,24 @@ const loadFromDrive = (name: string, text: string) => load([{ name, text: async 
           <button type="button" @click="weekQuestion.answer(weekQuestion.about)">Replace</button>
           <button type="button" class="secondary" @click="weekQuestion.answer('keep')">Keep mine</button>
           <button type="button" class="secondary" @click="weekQuestion.answer()">Cancel import</button>
+        </div>
+      </div>
+    </AppSheet>
+    <AppSheet v-if="homeQuestion" title="Replace what is at home?" @close="homeQuestion?.answer()">
+      <div class="stack">
+        <p class="line">This food at home is different in {{ homeQuestion.file }}:</p>
+        <ul class="scroll">
+          <li v-for="{ id, name, own, file } in homeQuestion.about" :key="id" class="line">
+            {{ name }}
+            <small class="sizes">Here: {{ describe(own) }}</small>
+            <small class="sizes">In the file: {{ describe(file) }}</small>
+          </li>
+        </ul>
+        <p>Replacing takes the amounts and dates from the file. Keep mine leaves them as they are. Food that is only here stays either way.</p>
+        <div class="actions">
+          <button type="button" @click="homeQuestion.answer(homeQuestion.about)">Replace</button>
+          <button type="button" class="secondary" @click="homeQuestion.answer('keep')">Keep mine</button>
+          <button type="button" class="secondary" @click="homeQuestion.answer()">Cancel import</button>
         </div>
       </div>
     </AppSheet>

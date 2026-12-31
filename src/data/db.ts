@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { SAVED, type Collection } from '../domain/collection'
+import type { HomeItem } from '../domain/home'
 import type { Ingredient } from '../domain/ingredient'
 import type { Meal } from '../domain/meal'
 import type { Plan } from '../domain/plan'
@@ -32,6 +33,7 @@ export class PlannerDb extends Dexie {
   typedItems!: EntityTable<TypedItem, 'id'>
   choices!: EntityTable<ItemChoice, 'key'>
   ownAmounts!: EntityTable<StoredOwnAmount, 'id'>
+  home!: EntityTable<HomeItem, 'ingredientId'>
 
   constructor(name = 'meal-planner-3') {
     super(name)
@@ -40,6 +42,7 @@ export class PlannerDb extends Dexie {
       meals: 'id, date', purchases: 'id, week', typedItems: 'id, createdAt', choices: 'key',
     })
     this.version(2).stores({ ownAmounts: 'id, week' })
+    this.version(3).stores({ home: 'ingredientId' })
     this.on('populate', (change) => change.table('collections').add(SAVED))
   }
 }

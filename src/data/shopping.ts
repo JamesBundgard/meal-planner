@@ -1,7 +1,8 @@
 import type { Table } from 'dexie'
 import { toChosen, toParts, usualUnit } from '../domain/chosenAmount'
 import { weekFrom } from '../domain/dates'
-import { makeIngredient } from '../domain/ingredient'
+import { makeIngredient, type Ingredient } from '../domain/ingredient'
+import { nameIn, type IngredientIndex } from '../domain/ingredientIndex'
 import { choiceKey, keyText, type ItemKey } from '../domain/itemKey'
 import { byWeek } from '../domain/meal'
 import type { Section } from '../domain/sections'
@@ -15,7 +16,13 @@ import { readIndex } from './ingredients'
 import { purchaseId, toStored } from './purchases'
 import { NEED_TABLES, readNeedsOf } from './weeks'
 
-export type ListedTyped = TypedItem & { key: ItemKey; name: string; amounts: Total[]; section: Section; isStaple: boolean }
+export type ListedTyped = TypedItem & { key: ItemKey; name: string; amounts: Total[]; section: Section; isStaple: boolean; isAtHome: boolean }
+
+/** Whether something of an item is at home. */
+async function readIsAtHome(index: IngredientIndex): Promise<(key: ItemKey) => boolean> {
+  const ids = new Set(await db.home.toCollection().primaryKeys())
+  return (key) => ids.size > 0 && key.kind !== 'missing' && ids.has((key.kind === 'ingredient' ? key.id : index.find(nameIn(key.text))?.id) ?? '')
+}
 
 const readChosenRules = async () => readRules(await db.choices.toArray(), await readIndex())
 
@@ -24,14 +31,18 @@ export async function listTyped(): Promise<ListedTyped[]> {
   const items = await db.typedItems.orderBy('createdAt').toArray()
   const index = await readIndex()
   const { sectionOf, isStaple } = await readChosenRules()
+  const isAtHome = await readIsAtHome(index)
   return items.map((item) => {
     const { key, name, amount } = readTyped(item, index)
-    return { ...item, key, name, amounts: amount ? [toChosen(amount)] : [], section: sectionOf(key), isStaple: isStaple(key) }
+    return { ...item, key, name, amounts: amount ? [toChosen(amount)] : [], section: sectionOf(key), isStaple: isStaple(key), isAtHome: isAtHome(key) }
   })
 }
 
 /** An item with its week. */
-export type ListedItem = ListItem & { week: string }
+export type ListedItem = ListItem & { week: string; isAtHome: boolean }
+
+/** The amounts that the list shows. That of a planned staple only matters when someone chose it. */
+export const listedAmounts = (item: ListedItem | ListedTyped): Total[] => ('week' in item && item.isStaple && !item.planned ? [] : item.amounts)
 
 export interface ListWeek {
   week: string
@@ -48,12 +59,13 @@ export async function listWeeks(thisWeek = weekFrom(undefined)): Promise<ListWee
   const recipes = new Map((await db.recipes.toArray()).map((recipe) => [recipe.id, recipe]))
   const index = await readIndex()
   const rules = await readChosenRules()
+  const isAtHome = await readIsAtHome(index)
   return [...byWeek(meals)]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([week, own]) => {
       const isOfWeek = (decision: { week: string }) => decision.week === week
       const { items, removed } = buildList(withOwnAmounts(collectNeeds(own, recipes, index), chosen.filter(isOfWeek)), purchases.filter(isOfWeek), rules)
-      return { week, items: items.map((item) => ({ ...item, week })), removed }
+      return { week, items: items.map((item) => ({ ...item, week, isAtHome: isAtHome(item.key) })), removed }
     })
     .filter(({ items, removed }) => items.length + removed > 0)
 }
@@ -108,18 +120,6 @@ export async function takeOff(week: string, key: ItemKey): Promise<void> {
   })
 }
 
-/** Takes the ticked items of a week off its list. Typed ones, by their ids, go for good. */
-export async function clearChecked({ week: wanted, typedIds = [] }: { week?: string; typedIds?: string[] }): Promise<void> {
-  await db.transaction('rw', [...forPurchases, db.choices, db.typedItems], async () => {
-    await db.typedItems.where('id').anyOf(typedIds).and(({ checked }) => checked).delete()
-    for (const { week, items } of wanted ? await listWeeks(wanted) : []) {
-      if (week !== wanted) continue
-      const ids = items.filter(({ isChecked }) => isChecked).map(({ key }) => purchaseId(week, key))
-      await db.purchases.where('id').anyOf(ids).modify({ removed: true })
-    }
-  })
-}
-
 /** Puts a week's removed items back on the list, still ticked. */
 export async function restoreRemoved(week: string): Promise<void> {
   await db.purchases.where('week').equals(week).modify((purchase) => {
@@ -140,16 +140,21 @@ export async function setOwnAmounts(week: string, key: ItemKey, amounts: Amount[
 /** Something to add by hand: an ingredient, or the name and section of one that isn't there yet. */
 export type NewItem = { ingredientId: string } | { name: string; section: Section }
 
-/** Adds an item by hand and returns its name. A new ingredient goes in the ingredient list, so it is found the next time. */
+/** The ingredient that people chose. A new one goes in the ingredient list, so it is found the next time. Call it in a transaction. */
+export async function ensureIngredient(what: NewItem): Promise<{ ingredient: Ingredient; isNew: boolean }> {
+  const index = await readIndex()
+  const known = 'name' in what ? index.find(what.name) : index.byId.get(what.ingredientId)
+  if (known) return { ingredient: known, isNew: false }
+  if (!('name' in what) || !what.name.trim()) throw new UserError('This ingredient no longer exists.')
+  const ingredient = { ...makeIngredient(what.name, index.byId), section: what.section }
+  await db.ingredients.add(ingredient)
+  return { ingredient, isNew: true }
+}
+
+/** Adds an item by hand and returns its name. */
 export async function addItem(what: NewItem, amount?: Amount): Promise<string> {
   return db.transaction('rw', db.ingredients, db.typedItems, async () => {
-    const index = await readIndex()
-    let ingredient = 'name' in what ? index.find(what.name) : index.byId.get(what.ingredientId)
-    if (!ingredient && 'name' in what && what.name.trim()) {
-      ingredient = { ...makeIngredient(what.name, index.byId), section: what.section }
-      await db.ingredients.add(ingredient)
-    }
-    if (!ingredient) throw new UserError('This ingredient no longer exists.')
+    const { ingredient } = await ensureIngredient(what)
     await db.typedItems.add({ id: crypto.randomUUID(), text: ingredient.name, ingredientId: ingredient.id, ...(amount && { amount }), checked: false, createdAt: Date.now() })
     return ingredient.name
   })

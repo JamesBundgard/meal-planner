@@ -15,10 +15,10 @@ const saved = ref(false)
 
 const contents = computed(() => {
   if (!file.value) return ''
-  const { recipes, images, plans, weeks, typedItems } = file.value.library
+  const { recipes, images, plans, weeks, typedItems, home } = file.value.library
   const parts = [
     plans.length && count(plans.length, 'plan'), count(recipes.length, 'recipe'), count(Object.keys(images).length, 'picture'),
-    weeks?.length && count(weeks.length, 'week'), typedItems?.length && count(typedItems.length, 'typed shopping item'),
+    weeks?.length && count(weeks.length, 'week'), typedItems?.length && count(typedItems.length, 'typed shopping item'), home?.length && `${count(home.length, 'item')} at home`,
   ].filter(Boolean)
   return `${parts.join(', ')} (${formatSize(file.value.data.size)})`
 })
@@ -47,7 +47,7 @@ function save() {
     <div class="stack">
       <template v-if="file">
         <p class="line">{{ file.filename }}<br /><small>{{ contents }}</small></p>
-        <p v-if="!file.library.weeks">Your weeks and shopping lists are not in this file. They are in an export of everything.</p>
+        <p v-if="!file.library.weeks">Your weeks, shopping lists and the food at home are not in this file. They are in an export of everything.</p>
         <button type="button" @click="save">Save file</button>
         <p v-if="saved" role="status">Your browser is downloading the file.</p>
       </template>

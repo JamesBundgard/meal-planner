@@ -19,6 +19,7 @@ Use these in code, in the app and in commits. A plan is not a "playbook", and a 
 - **Week**: the seven days from a Monday that are being planned and shopped for.
 - **Plan**: a saved set of meals to fill a week with.
 - **Collection**: holds recipes and plans. Each of those is in exactly one.
+- **Home**: the food that the user has at home, one entry for each ingredient. Not "pantry" or "fridge".
 - **Saved**: the collection that is always there. It can't be renamed or deleted. New recipes start in it, and weeks saved as a plan always go there.
 
 ## Design
@@ -26,14 +27,14 @@ Use these in code, in the app and in commits. A plan is not a "playbook", and a 
 The user likes it minimalist: icons rather than words, few taps for what is done often, and the same thing at the same place on every page.
 
 - Every page starts with `TopBar`: the back arrow on the left, then the page's own actions, and ⋮ (`MoreMenu`) on the right for what is needed less often. A pencil means edit. Every sheet closes with ✕. On a recipe's page the name is below the picture.
-- These stay words: the three tabs, "Plans", "Use", "Save", and the answers and choices where a mistake costs something: Overwrite, Replace, Keep mine, Merge, Move, Delete.
+- These stay words: the four tabs, "Plans", "Use", "Save", and the answers and choices where a mistake costs something: Overwrite, Replace, Keep mine, Merge, Move, Delete.
 - An icon without words is an `IconButton`. Its label says what it does and to what, such as "Add lunch on Tuesday". It is about 44 px, and the focus ring and the contrast have to stay visible. A page without a title on screen still has an `h1` with the class `spoken`.
 - Icons come from Lucide. Only the ones in use are copied into `src/ui/icons.ts`, named by what they mean here. Breakfast is an egg, lunch a hamburger, dinner a fork and knife, and "other" a plus: the user chose them. The licence is in `public/icon-licenses.txt`, and has to stay.
 - Monday to Friday with only a dinner each fit above the tabs in 360 x 740 without scrolling, also when all names take two lines. So there are no lines between the days. The phone is 780 high, but the user wants it to fit in 740. Measure it when you change the Week page.
 - The "Plans" page starts with folded collections: the user wants to choose a collection first, and then a plan. Plans show as large cards with their pictures, title and meals, not as a compact list. The user likes seeing them.
 - What folds has a `FoldButton` above it.
 - A tap on a meal opens its recipe. ⋮ opens what can be changed about the meal, with a small map of the week to move it.
-- The dice in the sheet for choosing a meal plans a random recipe out of those that the search and the filters leave. The message about it has a dice too, which swaps that same meal for another one out of the same search (`randomMeal.ts`). It never touches a meal that was removed or changed since, and goes away with the message.
+- The dice in the sheet for choosing a meal plans a random recipe out of those that the search and the filters leave. The message about it has a dice too, which swaps that same meal for another one out of the same search (`randomMeal.ts`), also when that is only what uses the food at home. All of those have the same chance. It never touches a meal that was removed or changed since, and goes away with the message.
 - An icon that is on or off has `aria-pressed` and gets a filled background when it is on, like the infinity sign for a staple, which the user chose. A bookmark only means saving.
 - What was just done is said with `say`, for a moment. It isn't a question and needs no tap, but it can offer one action.
 
@@ -52,13 +53,22 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 - A changed amount is a choice for that week (`OwnAmount`) and never changes a recipe or a meal. As soon as the week's meals need something else, all changed amounts of the week go, and the list says what the meals need again. A move within the week, a typed meal or a new note in a recipe changes nothing that is needed, so the amounts stay then.
 - The plus beside the progress opens "Add item": search the ingredients, or create one that isn't there. It becomes a real ingredient. Items added by hand join the first week, have a small hand in their row, and stay whatever happens to the plan. One for an ingredient that is also planned stays a row of its own, and a staple added by hand stays in its section, because someone wants to buy it.
 - An item with its details open doesn't move. A new section or staple choice shows its place once the row closes.
-- A ticked item moves to "In the cart", folded away below its list. It waits a moment first, so that rows don't move under a finger that ticks several (`src/ui/cart.ts`). Each list has its own cart, with a trash icon that takes what is in it off the list.
+- A ticked item moves to "In the cart", folded away below its list. It waits a moment first, so that rows don't move under a finger that ticks several (`src/ui/cart.ts`). Each list has its own cart. Its home icon moves everything in it to Home and off the list, with an undo.
+- A small home icon in a row says that some of it is at home. It changes no amount and hides nothing: the user decides.
 - The progress, such as "7 / 30", counts all items of a list, also those added by hand and staples.
 - Staples are listed apart and without an amount, unless someone chose one. By default those are salt, pepper and oil of no particular kind. Olive oil and other named oils are not staples.
 - A tick means "I bought this much". It goes when more is needed, and comes back when that change is undone. The same is true of items that were taken off.
 - Packages count by their total size: two 15-ounce cans are 30 ounces.
 - Water is never listed. A pinch adds nothing to an amount. An item that a recipe only uses a pinch of is listed without an amount.
 - The order of the store sections is the user's own (`SECTIONS` in `src/domain/sections.ts`).
+
+**Home**
+- One entry for each ingredient: an amount if someone said one, the day it was added, and an expiration date only if someone set it. A row shows one date. Its icon tells which: a calendar for added, an hourglass for expires. Three days before and on the day it has the warning colour, after that the error colour.
+- **Nothing is taken off or subtracted by the app**, not when a meal is cooked and not when a date has passed. The user chose that. The trash removes an entry, with an undo.
+- What is bought or added again replaces the entry: the new amount, today, and no expiration date. The sheet says so before, and the message has an undo.
+- Staples can be there and move there from the cart, but never count when recipes are looked for.
+- The home chip in front of the filters leaves only recipes that use something at home. The order is the user's: first how many different ingredients match, then the score, then the name. The score is the average over the matches of 0.6 x time since it was added + 0.4 x how close it is to expiring, both within 30 days. Without an expiration date, `SHELF_LIFE` in `src/domain/home.ts` says how long a store section keeps. That is only for the order: never show it as an expiration date.
+- A substitution that is at home counts for the ingredient that it replaces, and one thing at home counts once in a recipe. "4 of 7" leaves out staples and water.
 
 **Ingredients and tags**
 - In a recipe, an ingredient is typed as one line, such as "2 cups rice, rinsed". It is read when people leave the field or press Enter: the amount before the name, and only without one there, after it ("rice 2 cups"). A number there can also belong to the name ("7-Up", "flour type 55"): see `AT_END` in `parseLine.ts` and its tests.
@@ -72,7 +82,7 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 
 **Import and export**
 - JSON files for one recipe, plan or collection, or for everything. Google Drive holds everything in one file, with the pictures.
-- Nothing is overwritten without a question that names it. Weeks have a question of their own. A different recipe whose name is taken becomes "Recipe name (Plan name)".
+- Nothing is overwritten without a question that names it. Weeks have a question of their own, and so does the food at home. A different recipe whose name is taken becomes "Recipe name (Plan name)".
 - Importing an export straight back changes nothing. An import is all or nothing.
 
 **Changes of the data layout**

@@ -30,7 +30,7 @@ const library = {
 
 beforeEach(reset)
 
-const EMPTY: ImportResult = { added: [], overwritten: [], collectionsAdded: [], recipesAdded: 0, recipesUpdated: 0, kept: [], renamed: [], unchanged: 0, weeksAdded: [], weeksReplaced: [], weeksKept: [], itemsAdded: 0 }
+const EMPTY: ImportResult = { added: [], overwritten: [], collectionsAdded: [], recipesAdded: 0, recipesUpdated: 0, kept: [], renamed: [], unchanged: 0, weeksAdded: [], weeksReplaced: [], weeksKept: [], itemsAdded: 0, homeAdded: 0, homeReplaced: [], homeKept: [] }
 
 const make = (id: string, name: string, ingredients: string[] = ['salt']): Recipe => ({
   ...recipe, id, name, ingredients: ingredients.map((text) => ({ text, substitutions: [] })),

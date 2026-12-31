@@ -1,21 +1,13 @@
 import { putMeal, replaceMeal } from '../data/meals'
-import { listRecipes } from '../data/recipes'
 import type { Meal, Place } from '../domain/meal'
 import { pickRandom } from '../domain/random'
 import type { Recipe } from '../domain/recipe'
-import { findRecipes } from '../domain/tags'
 import { formatWeekday } from './formatDates'
 import { endMessage, message, say } from './message'
+import { readMatches, type RecipeSearch } from './recipeSearch'
 import { act } from './useAction'
 
-/** What people search and filter recipes by. */
-export interface RecipeSearch {
-  text: string
-  tags: string[]
-  collectionId: string
-}
-
-const find = async ({ text, tags, collectionId }: RecipeSearch) => findRecipes(await listRecipes(), text, tags, collectionId)
+const find = async (search: RecipeSearch) => (await readMatches(search)).map(({ recipe }) => recipe)
 const without = (recipes: Recipe[], id: string) => recipes.filter((recipe) => recipe.id !== id)
 
 /** Plans a random recipe out of those that a search finds, and says which one. The message offers another one. */

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { checkTyped, setBought, setSection, type ListedItem, type ListedTyped } from '../../data/shopping'
+import { checkTyped, listedAmounts, setBought, setSection, type ListedItem, type ListedTyped } from '../../data/shopping'
 import { convertAmounts, formatAmounts, nameFor } from '../formatAmounts'
 import { idOf, isTicked } from '../shoppingItems'
 import { act } from '../useAction'
@@ -17,9 +17,7 @@ const emit = defineEmits<{ open: [id: string, isOpen: boolean] }>()
 const rows = computed(() =>
   props.items.map((item) => {
     const name = nameFor(item)
-    // The amount of a staple only matters when someone chose it.
-    const isOpenAmount = 'week' in item && item.isStaple && !item.planned
-    return { id: idOf(item), item, title: name.charAt(0).toUpperCase() + name.slice(1), amount: isOpenAmount ? '' : formatAmounts(item.amounts) }
+    return { id: idOf(item), item, title: name.charAt(0).toUpperCase() + name.slice(1), amount: formatAmounts(listedAmounts(item)) }
   }).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })),
 )
 
@@ -30,7 +28,7 @@ const toggle = (item: ListedItem | ListedTyped) =>
 <template>
   <ul>
     <ShoppingRow
-      v-for="{ id, item, title, amount } in rows" :id="id" :key="id" :title="title" :amount="amount" :by-hand="!('week' in item)"
+      v-for="{ id, item, title, amount } in rows" :id="id" :key="id" :title="title" :amount="amount" :at-home="item.isAtHome" :by-hand="!('week' in item)"
       :checked="isTicked(item)" :toggle="() => toggle(item)" @open="(isOpen) => emit('open', id, isOpen)"
     >
       <ItemControls :item="item" :name="title" />
