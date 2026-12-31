@@ -74,6 +74,7 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 **Changes of the data layout**
 - Data in the browser needs no migration: the user imports a file again. Say so before the switch, so that they can export first.
 - Use a new Dexie `version()` or a new database. Never edit an old version, and never delete old data: `meal-planner` and `meal-planner-2` stay.
+- Reading rests while the page is hidden (`useLiveQuery.ts`). The app can be open in a tab and installed at once, with one database. A phone can freeze the hidden one in the middle of a read, which locks those tables: writes in the other one then wait, and so do all reads after them.
 - What reads version 2 files is temporary: `src/domain/version2.ts`, `src/data/oldData.ts` and `LayoutNotice.vue`. Ask the user before you remove it.
 
 ## Architecture
