@@ -1,0 +1,116 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ask } from '../ask'
+import ExportButton from '../components/ExportButton.vue'
+import RecipePicture from '../components/RecipePicture.vue'
+import ServingsStepper from '../components/ServingsStepper.vue'
+import { listCollections } from '../../data/collections'
+import { exportRecipe } from '../../data/exportLibrary'
+import { deleteRecipe, getRecipe } from '../../data/recipes'
+import { NUTRIENTS } from '../../domain/nutrition'
+import { scaleIngredient } from '../../domain/scaleLine'
+import { useAction } from '../useAction'
+import { useLiveQuery } from '../useLiveQuery'
+
+const props = defineProps<{ id: string }>()
+const route = useRoute()
+const router = useRouter()
+
+const recipe = useLiveQuery(() => getRecipe(props.id), () => props.id)
+const collections = useLiveQuery(listCollections)
+const collection = computed(() => collections.value?.find(({ id }) => id === recipe.value?.collectionId))
+const chosenServings = ref<number>()
+/** A meal of the week opens the recipe for its own servings. */
+watch(() => [props.id, route.query.servings], ([, value]) => {
+  const fromMeal = Number(value)
+  chosenServings.value = Number.isInteger(fromMeal) && fromMeal > 0 && fromMeal < 100 ? fromMeal : undefined
+}, { immediate: true })
+const servings = computed({
+  get: () => chosenServings.value ?? recipe.value?.servings ?? 1,
+  set: (value) => (chosenServings.value = value),
+})
+const servingsLabel = computed(() => {
+  const { makes, servings: base, servingsMax } = recipe.value!
+  if (makes) return `${servings.value} ${servings.value === 1 ? 'batch' : 'batches'}`
+  return `Serves ${servings.value}${servingsMax && servings.value === base ? `–${servingsMax}` : ''}`
+})
+const ingredients = computed(() => {
+  const current = recipe.value
+  const factor = servings.value / (current?.servings ?? 1)
+  return current?.ingredients.map(({ text, substitutions }) => ({
+    text: scaleIngredient(text, factor),
+    swaps: substitutions.map((swap) => scaleIngredient(swap.text, factor) + (swap.note ? ` (${swap.note})` : '')),
+  }))
+})
+/** Per serving, so it stays the same for other servings. Only what is known. */
+const nutrition = computed(() =>
+  NUTRIENTS.flatMap(({ id, label, unit }) => {
+    const value = recipe.value?.nutrition?.[id]
+    return value === undefined ? [] : [{ label, value: `${value.toLocaleString()} ${unit}` }]
+  }),
+)
+
+const { error, run } = useAction('This could not be deleted. Try again.')
+async function remove() {
+  if (!recipe.value || !(await ask(`Delete “${recipe.value.name}”?`, 'Delete'))) return
+  await deleteRecipe(props.id)
+  router.replace('/recipes')
+}
+</script>
+
+<template>
+  <button type="button" class="back" @click="router.options.history.state.back ? router.back() : router.push('/recipes')">‹ Back</button>
+  <template v-if="recipe">
+    <h1>{{ recipe.name }}</h1>
+    <RecipePicture class="picture" :recipe-id="id" />
+    <p class="facts">
+      <RouterLink v-if="collection" :to="`/collections/${collection.id}`">{{ collection.name }}</RouterLink>
+      <span v-if="recipe.rating !== undefined">{{ recipe.rating }}/10</span>
+      <span v-if="recipe.ratingNote">{{ recipe.ratingNote }}</span>
+      <span v-if="recipe.activeMinutes">{{ recipe.activeMinutes }} min active</span>
+      <span v-if="recipe.makes">{{ recipe.makes }}</span>
+    </p>
+    <ul v-if="recipe.tags.length" class="tags" aria-label="Tags">
+      <li v-for="tag in recipe.tags" :key="tag">{{ tag }}</li>
+    </ul>
+    <p v-if="recipe.description" class="notes">{{ recipe.description }}</p>
+    <ServingsStepper v-model="servings" :label="servingsLabel" />
+
+    <template v-if="ingredients?.length">
+      <h2>Ingredients</h2>
+      <ul>
+        <li v-for="({ text, swaps }, index) in ingredients" :key="index" class="line">
+          {{ text }}
+          <small v-if="swaps.length" class="swaps">or {{ swaps.join(', or ') }}</small>
+        </li>
+      </ul>
+    </template>
+    <template v-if="recipe.steps.length">
+      <h2>Instructions</h2>
+      <p v-if="servings !== recipe.servings" class="empty">Amounts in the instructions are for {{ recipe.makes ? 'one batch' : `${recipe.servings} servings` }}.</p>
+      <ol>
+        <li v-for="(step, index) in recipe.steps" :key="index">{{ step }}</li>
+      </ol>
+    </template>
+    <template v-if="recipe.notes">
+      <h2>Notes</h2>
+      <p class="notes">{{ recipe.notes }}</p>
+    </template>
+    <template v-if="nutrition.length">
+      <h2>Nutrition per serving</h2>
+      <dl class="nutrition">
+        <div v-for="{ label, value } in nutrition" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+      </dl>
+    </template>
+    <p v-if="recipe.link"><a :href="recipe.link" target="_blank" rel="noopener noreferrer">Open original recipe</a></p>
+
+    <div class="actions">
+      <RouterLink class="button" :to="`/recipes/${id}/edit`">Edit</RouterLink>
+      <ExportButton label="Export" title="Export this recipe" :make="() => exportRecipe(id)" />
+      <button class="secondary" @click="run(remove)">Delete</button>
+    </div>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+  </template>
+  <p v-else-if="recipe === null" class="empty">This recipe no longer exists.</p>
+</template>

@@ -1,0 +1,103 @@
+// @vitest-environment happy-dom
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { db } from '../../data/db'
+import { putMeal } from '../../data/meals'
+import { getRecipe, saveRecipe } from '../../data/recipes'
+import { dinner, reset } from '../../data/testing'
+import { SAVED } from '../../domain/collection'
+import { toDay } from '../../domain/dates'
+import { makeIngredient } from '../../domain/ingredient'
+import { IngredientIndex, readEntries } from '../../domain/ingredientIndex'
+import { openApp, type Screen } from '../testing'
+
+const rice = makeIngredient('Rice', new Set())
+const recipe = (name: string, line: string) =>
+  ({ name, collectionId: 'saved', servings: 4, ingredients: readEntries(line, new IngredientIndex([rice])), steps: [], link: '', notes: '', tags: [] })
+
+/** Has another version of the recipe and the plan that are stored, and one new recipe. */
+const FILE = JSON.stringify({
+  format: 'meal-planner-library', version: 3, collections: [SAVED], ingredients: [rice], images: {},
+  recipes: [{ ...recipe('Pilaf', '3 cups rice'), id: 'other-pilaf' }, { ...recipe('Toast', '1 slice bread'), id: 'toast' }],
+  plans: [{ id: 'other-easy', collectionId: 'saved', name: 'Easy days', overview: '', meals: [{ kind: 'text', day: 0, slot: 'dinner', title: 'Soup' }] }],
+})
+let screen: Screen
+
+async function chooseFile(text: string) {
+  screen = await openApp('/recipes')
+  const input = await vi.waitFor(() => screen.page.get<HTMLInputElement>('input[type=file]'))
+  Object.defineProperty(input.element, 'files', { value: [new File([text], 'library.json')] })
+  await input.trigger('change')
+}
+async function importFile() {
+  await chooseFile(FILE)
+  await vi.waitFor(() => expect(screen.page.get('dialog').text()).toMatch(/library\.json has different versions of these:.*Easy days.*Pilaf/s))
+}
+const expectOutcome = (text: string) => vi.waitFor(() => expect(screen.page.get('[role=status]').text()).toContain(text))
+const expectPage = (text: string) => vi.waitFor(() => expect(screen.page.get('main').text()).toContain(text))
+
+beforeEach(async () => {
+  await reset()
+  await db.ingredients.put(rice)
+  await saveRecipe(recipe('Pilaf', '2 cups rice'), 'pilaf')
+  await db.plans.put({ id: 'easy', collectionId: 'saved', name: 'Easy days', overview: '', meals: [dinner(0, 'pilaf')] })
+  await putMeal({ date: toDay(new Date()), slot: 'dinner' }, (await getRecipe('pilaf'))!)
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  screen.page.unmount()
+})
+
+test('an import with names that are taken replaces them after “Overwrite”', async () => {
+  await importFile()
+  await screen.press('Overwrite')
+  await expectOutcome('Overwrote 1 plan: Easy days.')
+  await screen.press('Toast')
+  await expectPage('1 slice bread')
+  // The meal of the week follows the new version.
+  await screen.press('Shopping')
+  await screen.expectList(['Rice 3 cups'])
+  await screen.press('Recipes')
+  await screen.press('Collections')
+  await screen.press('Saved')
+  await screen.press('Easy days')
+  await expectPage('Soup')
+})
+
+test('an import with names that are taken only adds what is new after “Keep mine”', async () => {
+  await importFile()
+  await screen.press('Keep mine')
+  await expectOutcome('Added 1 recipe.')
+  await screen.press('Toast')
+  await expectPage('1 slice bread')
+  await screen.press('Shopping')
+  await screen.expectList(['Rice 2 cups'])
+  await screen.press('Recipes')
+  await screen.press('Collections')
+  await screen.press('Saved')
+  await screen.press('Easy days')
+  await expectPage('Pilaf')
+  expect(screen.page.get('main').text()).not.toContain('Soup')
+})
+
+test('nutrition goes into an export and comes back, and stays the same for other servings', async () => {
+  await saveRecipe({ ...recipe('Broth', '1 cup rice'), servings: 1, makes: 'Makes 1 pot', nutrition: { calories: 12, protein: 0 } }, 'broth')
+  const saved: Blob[] = []
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => `blob:${saved.push(blob as Blob)}`)
+  screen = await openApp('/recipes/broth')
+  await screen.press('Export')
+  await screen.press('Save file')
+  await vi.waitFor(() => expect(saved).toHaveLength(1))
+  screen.page.unmount()
+
+  await reset()
+  await chooseFile(await saved[0]!.text())
+  await expectOutcome('Added 1 recipe.')
+  await screen.press('Broth')
+  await expectPage('Nutrition per serving')
+  const values = () => screen.page.findAll('.nutrition dd').map((value) => value.text())
+  expect(values()).toEqual(['12 kcal', '0 g'])
+  await screen.press('More servings')
+  await vi.waitFor(() => expect(screen.page.get('output').text()).toBe('2 batches'))
+  expect(values()).toEqual(['12 kcal', '0 g'])
+})

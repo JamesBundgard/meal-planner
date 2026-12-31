@@ -1,0 +1,9 @@
+node_modules
+dist
+dist-page
+*.local
+*.tsbuildinfo
+.DS_Store
+
+# Personal recipes, plans and pictures
+/data/

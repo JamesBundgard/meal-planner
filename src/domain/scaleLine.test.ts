@@ -1,0 +1,56 @@
+import { expect, test } from 'vitest'
+import { scaleIngredient } from './scaleLine'
+
+test.each([
+  ['2 cups rice', 2, '4 cups rice'],
+  ['1 cup rice', 2, '2 cups rice'],
+  ['2 cups rice', 0.5, '1 cup rice'],
+  ['1 cup rice', 0.75, '¾ cup rice'],
+  ['2-3 onions', 2, '4-6 onions'],
+  ['1 pinch chili', 3, '3 pinches chili'],
+  ['250 g pasta', 1.5, '375 g pasta'],
+  ['salt', 4, 'salt'],
+  ['6 tablespoons cocoa', 0.5, '3 tablespoons cocoa'],
+  ['7 ounces (7 cups) baby kale, divided', 2, '14 ounces (14 cups) baby kale, divided'],
+  ['¾ teaspoon grated lime zest plus 2 tablespoons juice', 2, '1½ teaspoons grated lime zest plus ¼ cup juice'],
+  ['2½ ounces gouda (¼ cup grated, 1 cup cubed)', 2, '5 ounces gouda (½ cup grated, 2 cups cubed)'],
+  ['¾ cup lemon juice (5 lemons)', 2, '1½ cups lemon juice (10 lemons)'],
+  ['5 (6-8 oz) boneless duck breasts', 2, '10 (6-8 oz) boneless duck breasts'],
+  ['6 (5- to 7-ounce) trout fillets, 2 inches thick', 0.5, '3 (5- to 7-ounce) trout fillets, 2 inches thick'],
+  ['3 parsnips (5 ounces each), cut into 3-inch pieces', 2, '6 parsnips (5 ounces each), cut into 3-inch pieces'],
+  ['¾ plus ⅛ teaspoon nutmeg, divided', 2, '1½ plus ¼ teaspoon nutmeg, divided'],
+  ['5 large eggs plus 3 large yolks', 2, '10 large eggs plus 6 large yolks'],
+  ['7 buns, 1 bun torn into 2-inch cubes, 6 buns warmed', 2, '14 buns, 2 buns torn into 2-inch cubes, 12 buns warmed'],
+  ['Pinch plus ⅛ teaspoon nutmeg', 2, 'Pinch plus ¼ teaspoon nutmeg'],
+  ['10–15 (5-inch) pancakes', 2, '20-30 (5-inch) pancakes'],
+  ['1 melon, fruit cut into 12 wedges', 2, '2 melons, fruit cut into 12 wedges'],
+  ['1 1/2 cups milk', 1, '1 1/2 cups milk'],
+  // Units that suit the amount, as on the shopping list.
+  ['¼ cup parsley', 0.25, '1 tablespoon parsley'],
+  ['⅓ cup water', 0.25, '4 teaspoons water'],
+  ['1 tablespoon cocoa', 0.25, '¾ teaspoon cocoa'],
+  ['1 tbsp oil', 4, '¼ cup oil'],
+  ['1½ tablespoons malt syrup', 1.5, '2¼ tablespoons malt syrup'],
+  ['¾ teaspoon salt', 0.25, '¼ teaspoon salt'],
+  ['⅛ teaspoon ground mace', 0.25, 'Pinch ground mace'],
+  ['1½ pounds beets, scrubbed', 0.25, '6 ounces beets, scrubbed'],
+  ['1¼ pounds red potatoes', 1.5, '1⅞ pounds red potatoes'],
+  ['10 ounces (10 cups) baby kale', 2, '1¼ pounds (20 cups) baby kale'],
+  // One or more of what is counted.
+  ['1 large onion', 2, '2 large onions'],
+  ['2 garlic cloves, crushed', 0.5, '1 garlic clove, crushed'],
+  ['2 (15-ounce) cans lentils, drained', 0.5, '1 (15-ounce) can lentils, drained'],
+  ['1 (12.5-ounce) can plum tomatoes', 2, '2 (12.5-ounce) cans plum tomatoes'],
+  ['1 large head cabbage (5 pounds), shredded', 2, '2 large heads cabbage (10 pounds), shredded'],
+  ['4 (5- to 7-ounce) veal chops, 1 to 2 inches thick', 0.25, '1 (5- to 7-ounce) veal chop, 1 to 2 inches thick'],
+  ['1 bay leaf', 2, '2 bay leaves'],
+  ['4 leaves red cabbage', 0.25, '1 leaf red cabbage'],
+  ['1 red bell pepper, stemmed', 1.5, '1½ red bell peppers, stemmed'],
+  // Two amounts become one when they can't be measured apart.
+  ['¾ plus ⅛ teaspoon nutmeg, divided', 0.5, '½ teaspoon nutmeg, divided'],
+  ['3 tablespoons plus 1 teaspoon cocoa, divided', 0.25, '2½ teaspoons cocoa, divided'],
+  ['1 cup plus 2 tablespoons flour', 0.5, '½ cup plus 1 tablespoon flour'],
+  ['Pinch plus ⅛ teaspoon nutmeg', 0.5, 'Pinch nutmeg'],
+])('scales %s by %s', (line, factor, expected) => {
+  expect(scaleIngredient(line, factor)).toBe(expected)
+})

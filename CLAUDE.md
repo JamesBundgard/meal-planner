@@ -1,0 +1,114 @@
+# Meal Planner
+
+A web app (PWA) for planning the week's meals and shopping for them from one list. This file has the decisions behind it and what is easy to get wrong. [README.md](README.md) explains the file format, how an import decides, Google Drive and deployment. Read the part that you are about to change.
+
+## Goal and limits
+
+- Phone first, and usable on a desktop. Check every page change at 390 and 1280 px wide: nothing may run off the screen.
+- One user, no accounts, no backend. All data stays in the browser, and leaves it only through an export.
+- The app is hosted on GitHub Pages, under `/<repository>/`. `.github/workflows/deploy.yml` publishes every push to `main`, so **don't push unless the user asks**. The repository is public: that goes for commit messages and tests too. Push only `main`, by name: other local branches are private.
+- Recipes, plans and pictures are personal. They never go in git, also not as examples or test data: make something up. `data/` is ignored and holds the user's files. Don't change those that are there.
+- `.env.production` holds the Google client ID for the published app. It is in git because it is public there anyway. `.env.local` has it for development and stays out of git. There is no client secret, and none may be added.
+- `page/` and `vite.page.config.ts` (the app as a page in Claude) are stopped. Don't build, extend or publish them. They don't work with the present data layout and are left out of all checks. `setAsk` and `src/ui/draft.ts` are only there for them.
+
+## Words
+
+Use these in code, in the app and in commits. A plan is not a "playbook", and a collection is not a "cookbook".
+
+- **Recipe**: stored for a number of servings, and scaled for each meal.
+- **Week**: the seven days from a Monday that are being planned and shopped for.
+- **Plan**: a saved set of meals to fill a week with.
+- **Collection**: holds recipes and plans. Each of those is in exactly one.
+- **Saved**: the collection that is always there. It can't be renamed or deleted. New recipes start in it, and weeks saved as a plan always go there.
+
+## Decisions about the app
+
+**Weeks and meals**
+- A day has at most one breakfast, lunch and dinner, none of them required, and any number of "other" meals: desserts, sides, or something separate for a guest.
+- A meal is a recipe or plain text. Moving one has to stay easy. Moving to a taken place swaps the two, and "other" makes room.
+- A plan can use recipes from any collection. Using a plan asks before it replaces meals, and adds its "other" meals to those of the day.
+- Servings on the recipe page only change what is shown, wherever it was opened from. That is the user's choice. A meal's servings are changed in the meal's sheet.
+- Deleting a recipe keeps the meals that used it. They show its last name. Deleting a plan keeps its recipes and the weeks filled from it.
+
+**Shopping list**
+- It follows the meals by itself and adds up over recipes. Each week has its own list. Past weeks are not shown.
+- A row has an arrow, the name, the amount and, on the right, the checkbox. The arrow opens the recipes that use the item, their substitutions and the amount in other units.
+- Staples are listed apart and without an amount. By default those are salt, pepper and oil of no particular kind. Olive oil and other named oils are not staples.
+- A tick means "I bought this much". It goes when more is needed, and comes back when that change is undone. The same is true of items that were taken off.
+- Packages count by their total size: two 15-ounce cans are 30 ounces.
+- Water is never listed. A pinch adds nothing to an amount. An item that a recipe only uses a pinch of is listed without an amount.
+- The order of the store sections is the user's own (`SECTIONS` in `src/domain/sections.ts`).
+
+**Ingredients and tags**
+- The typed line, such as "2 cups rice, rinsed", is the only place to edit an amount. Everything else about the line is read from it.
+- Tags are free text with a capital for every word. Several filters narrow the result.
+- The app never adds or changes tags by itself. "Quick" (25 active minutes or less) and "Top Rated" (9 or more) were set once in the user's data and are not rules in the code. "No Meat" is the user's own judgment: don't correct it from the ingredients.
+- Nutrition is optional and always per serving, so it doesn't change with the servings, also for recipes that count batches. An unknown value is left out. 0 means none of it. The app never works out or fills in values, and doesn't add them up.
+
+**Import and export**
+- JSON files for one recipe, plan or collection, or for everything. Google Drive holds everything in one file, with the pictures.
+- Nothing is overwritten without a question that names it. Weeks have a question of their own. A different recipe whose name is taken becomes "Recipe name (Plan name)".
+- Importing an export straight back changes nothing. An import is all or nothing.
+
+**Changes of the data layout**
+- Data in the browser needs no migration: the user imports a file again. Say so before the switch, so that they can export first.
+- Use a new Dexie `version()` or a new database. Never edit an old version, and never delete old data: `meal-planner` and `meal-planner-2` stay.
+- What reads version 2 files is temporary: `src/domain/version2.ts`, `src/data/oldData.ts` and `LayoutNotice.vue`. Ask the user before you remove it.
+
+## Architecture
+
+| Folder | Holds | May not use |
+| --- | --- | --- |
+| `src/domain` | Types and rules | Vue, Dexie, the other folders |
+| `src/data` | Tables, and the functions that read and change them | Vue, `drive`, `ui` |
+| `src/drive` | The backup in Google Drive | Vue, Dexie, `ui` |
+| `src/ui` | Pages, components, how things are written on screen | Dexie, `src/data/db.ts` |
+
+ESLint checks this. The one exception is `useLiveQuery.ts`, which uses Dexie to follow a query. Tests may use anything.
+
+Where the truth is:
+
+- **Types** come from the Valibot schemas that also check an import: `v.InferOutput<typeof RecipeSchema>`. Change the schema, not a copy of the type. `LibrarySchema` in `libraryFile.ts` is the whole file format.
+- **The shopping list** is not stored. `shoppingList.ts` works it out from meals, recipes and decisions: `Purchase` (bought or taken off), `TypedItem` and `ItemChoice`. Don't store results, or they go out of date.
+- **What an import writes** is decided by `planImport`, without a database. `importLibrary` only reads what is stored and writes the outcome, in one transaction.
+- **Units** are one table in `units.ts`. `parseAmount` reads amounts, and `ui/formatAmounts.ts` writes them.
+- **Keys of shopping items** are the union `ItemKey`. Only `keyText` turns one into text.
+
+## Choices that look odd
+
+- A plan's meal can leave out its servings. It then follows the recipe, also after the recipe changes. A week's meal always has them.
+- A meal of a recipe also stores the recipe's name. It is only for when the recipe is deleted. Until then the present name is shown.
+- `RecipeIngredient.shop` is read from the line and stored, so the list doesn't read text each time. Pass new or changed lines through `withShop`.
+- `Amount.unit` is text and not a union, because of units such as "15-ounce can".
+- `Substitution.amount` isn't used yet. It belongs to the layout that the user approved, so keep it.
+- An answer to an import question lists what people saw. If the data has changed since, the import asks again.
+- Dates are local days as `YYYY-MM-DD` text, so no time zone can shift them. Use the functions in `dates.ts`.
+- Pictures have their own table, so that lists of recipes load fast.
+
+## Working on it
+
+PowerShell may refuse `npm` and `npx`, because it blocks scripts. `npm.cmd` and `npx.cmd` work there.
+
+| | PowerShell | Other shells |
+| --- | --- | --- |
+| Start | `npm.cmd run dev` | `npm run dev` |
+| Tests | `npm.cmd test` | `npm test` |
+| One file | `npx.cmd vitest run src/domain/units.test.ts` | `npx vitest run …` |
+| Linter | `npm.cmd run lint` | `npm run lint` |
+| Type check and build | `npm.cmd run build` | `npm run build` |
+
+Tests, linter and build all have to pass before a commit. They don't depend on each other, so run them side by side. Remove `dist` afterwards.
+
+- **Tests** sit next to the code. They run in Node. A test of a component starts with `// @vitest-environment happy-dom`. A test with a database imports `fake-indexeddb/auto` and calls `reset()` from `src/data/testing.ts`, which puts "Saved" back. `src/drive/fakeDrive.ts` stands in for Google. Never use a real account.
+- **A change to what a page does** needs a test that goes through the page to the result: press what people press, and read the outcome where they see it. `openApp` in `src/ui/testing.ts` helps, and `WeekView.test.ts` is an example.
+- **Failures** always show. `UserError` is for what people can act on, and its message is shown as it is. Run actions with `useAction`, which shows the message in place, or `act`, which shows it over the page.
+- **Style**: no semicolons, single quotes, two spaces. Comments are short, in plain English, and give the reason. Text in the app is plain English for people who don't program.
+- **Questions** go through `ask()`, which uses the browser's own `confirm`. Automated browsers often answer that with no.
+
+Traps:
+
+- Paths have to work under a sub-path. Use the router, or `import.meta.env.BASE_URL`, and never a link that starts with `/`. Build with `BASE_PATH=/meal-planner/` to try it.
+- Saving a file in `src` updates or reloads the page that the user has open on port 5173, and unsaved text there is lost. Do bigger work in a git worktree with its own `npm ci` and another port.
+- Browser data belongs to one origin, so another port starts empty. Test there, with made-up data.
+- Google sign-in only works on addresses that the client allows. Locally that is `http://localhost:5173`, so keep that port for the app. If it is taken, Vite picks the next one, unless you add `-- --strictPort`.
+- `npm install` can rewrite many "dev" labels in `package-lock.json` that have nothing to do with your change. Use `npm ci` unless you add a package, and then commit only what the package needs.

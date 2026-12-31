@@ -1,0 +1,10 @@
+{
+  "extends": "@vue/tsconfig/tsconfig.dom.json",
+  "compilerOptions": {
+    "composite": true,
+    "tsBuildInfoFile": "./node_modules/.tmp/app.tsbuildinfo",
+    "noUncheckedIndexedAccess": true,
+    "types": ["vite/client", "vite-plugin-pwa/vue"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.vue"]
+}
