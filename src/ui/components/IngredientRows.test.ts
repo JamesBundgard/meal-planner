@@ -171,7 +171,7 @@ test('moving a row keeps it open, and what is being typed', async () => {
   const { inputs, press, shown, button } = open('1 onion', '1 cup rice')
   await inputs()[0]!.setValue('3 zorbs')
   await press('Edit Rice')
-  await press('Move up')
+  await press('Move up Rice')
   expect(shown()).toEqual(['Rice | 1 cup', 'Onions | 1', '! 3 zorbs'])
   expect(button('Edit Rice')!.attributes('aria-expanded')).toBe('true')
 })

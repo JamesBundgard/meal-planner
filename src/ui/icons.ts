@@ -61,6 +61,8 @@ export const ICONS = {
   merge: '<path d="m8 6 4-4 4 4"/><path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22"/><path d="m20 22-5-5"/>',
   /** circle-alert */
   alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  /** arrow-up */
+  up: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
   /** check */
   accept: '<path d="M20 6 9 17l-5-5"/>',
   /** dices */

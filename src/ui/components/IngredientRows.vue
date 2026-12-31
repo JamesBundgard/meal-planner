@@ -172,7 +172,7 @@ defineExpose({ finish })
           v-if="entry && open === key" ref="editor" :key="entry.text" :entry="entry" :index="index" :is-new="isUnmatched(entry)"
           @accept="(changed, extra) => accept(row, changed, extra)" @remove="remove(row)"
         >
-          <button v-if="row > 0" type="button" class="secondary move" @click="move(row)">Move up</button>
+          <IconButton v-if="row > 0" class="move" icon="up" :label="`Move up ${nameOf(entry)}`" @click="move(row)" />
         </IngredientEditor>
       </li>
     </ul>
@@ -195,5 +195,5 @@ ul li:last-child { border: 0; }
 .typing .icon-button { position: absolute; top: 0.375rem; right: 0.125rem; }
 .typing:has(.icon-button) .text { padding-right: 3rem; }
 p { margin: 0.25rem 0; font-size: 0.875rem; }
-.move { align-self: flex-start; min-height: 2.75rem; }
+.move { align-self: flex-start; }
 </style>
