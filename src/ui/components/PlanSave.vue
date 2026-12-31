@@ -2,11 +2,12 @@
 import { ref, watch } from 'vue'
 import { SAVED } from '../../domain/collection'
 import { saveWeekAsPlan } from '../../data/plans'
+import { say } from '../message'
 import { useAction } from '../useAction'
 import AppSheet from './AppSheet.vue'
 
 const props = defineProps<{ week: string }>()
-const emit = defineEmits<{ saved: [name: string]; close: [] }>()
+const emit = defineEmits<{ close: [] }>()
 
 const name = ref('')
 const overview = ref('')
@@ -19,7 +20,7 @@ async function save() {
   const done = await saveWeekAsPlan(props.week, { name: name.value, overview: overview.value, overwrite: taken.value })
   taken.value = !done
   if (!done) return
-  emit('saved', name.value.trim())
+  say(`Saved this week as the plan “${name.value.trim()}”.`)
   emit('close')
 }
 </script>

@@ -7,11 +7,11 @@ import { createAppRouter } from './router'
 /** For tests: the whole app, used as people do. The functions wait for what they look for. */
 export interface Screen {
   page: VueWrapper
-  /** Presses the last button or link with this in its text or label. An open sheet covers the page. */
+  /** Presses the last button or link whose text or label starts with this, or else has it. An open sheet covers the page. */
   press: (text: string) => Promise<void>
-  /** Waits until the shopping list has exactly these amounts, over all its weeks. A tick is written as "✓". */
+  /** Waits until the shopping list shows exactly these items, over all its weeks. A tick is written as "✓". A folded cart shows none. */
   expectList: (rows: string[]) => Promise<void>
-  /** Waits until a day of the week on screen, from Monday, has exactly these meals. */
+  /** Waits until a day of the week on screen, from Monday, has exactly these meals, such as "Soup, lunch, serves 4". */
   expectDay: (day: number, meals: string[]) => Promise<void>
 }
 
@@ -48,7 +48,8 @@ export async function openApp(path: string): Promise<Screen> {
     press: (text) =>
       vi.waitFor(async () => {
         const top = page.find('dialog').exists() ? page.get('dialog') : page
-        const found = top.findAll('button, a').filter((element) => (element.attributes('aria-label') ?? element.text()).includes(text)).at(-1)
+        const labels = top.findAll('button, a').map((element) => ({ element, label: element.attributes('aria-label') ?? element.text() }))
+        const found = (labels.filter(({ label }) => label.startsWith(text)).at(-1) ?? labels.filter(({ label }) => label.includes(text)).at(-1))?.element
         if (!found) throw new Error(`There is no “${text}”`)
         await found.trigger('click')
       }),
@@ -60,6 +61,6 @@ export async function openApp(path: string): Promise<Screen> {
         expect(shown).toEqual(rows)
       }),
     expectDay: (day, meals) =>
-      vi.waitFor(() => expect(page.findAll('.day')[day]?.findAll('.meal').map((meal) => meal.text().replace(/\s+/g, ' '))).toEqual(meals)),
+      vi.waitFor(() => expect(page.findAll('.day')[day]?.findAll('.meal .open').map((meal) => meal.text().replace(/\s+/g, ' '))).toEqual(meals)),
   }
 }

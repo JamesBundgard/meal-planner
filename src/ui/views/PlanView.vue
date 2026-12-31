@@ -3,32 +3,42 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ask } from '../ask'
 import { SAVED } from '../../domain/collection'
-import ExportButton from '../components/ExportButton.vue'
-import PlanMove from '../components/PlanMove.vue'
+import ExportSheet from '../components/ExportSheet.vue'
+import FoldedText from '../components/FoldedText.vue'
+import IconButton from '../components/IconButton.vue'
+import MenuItem from '../components/MenuItem.vue'
+import MoreMenu from '../components/MoreMenu.vue'
 import PlanSheet from '../components/PlanSheet.vue'
 import RecipePicture from '../components/RecipePicture.vue'
+import TopBar from '../components/TopBar.vue'
 import { addDays, weekFrom } from '../../domain/dates'
 import { titleOf } from '../../domain/meal'
 import type { Recipe } from '../../domain/recipe'
 import { listCollections } from '../../data/collections'
 import { exportPlan } from '../../data/exportLibrary'
-import { applyPlan, getPlan, mealsReplacedBy } from '../../data/plans'
+import { deletePlan, getPlan } from '../../data/plans'
 import { listRecipes } from '../../data/recipes'
 import { formatDay, formatWeekday } from '../formatDates'
-import { useAction } from '../useAction'
+import { returnTo } from '../navigation'
+import { act } from '../useAction'
 import { useLiveQuery } from '../useLiveQuery'
+import { usePlans } from '../usePlans'
 
 const props = defineProps<{ id: string }>()
 const route = useRoute()
 const router = useRouter()
 const week = computed(() => weekFrom(route.query.week))
+const { fillWeek } = usePlans()
 
 const plan = useLiveQuery(() => getPlan(props.id), () => props.id)
 const collections = useLiveQuery(listCollections)
 const collection = computed(() => collections.value?.find(({ id }) => id === plan.value?.collectionId))
-/** Where people came from: the plan's collection. */
-const back = computed(() => ({ path: collection.value ? `/collections/${collection.value.id}` : '/collections', query: { week: route.query.week } }))
-const editing = ref(false)
+/** A week that waits for a plan has the list of all plans. */
+const parent = computed(() => {
+  if (route.query.week) return `/plans?week=${week.value}`
+  return plan.value ? `/collections/${plan.value.collectionId}` : '/collections'
+})
+const open = ref<'edit' | 'export'>()
 /** Names the collection of a recipe that comes from another one than the plan. Plans in "Saved" mix them anyway. */
 function sourceOf(recipe: Recipe) {
   const source = collections.value?.find(({ id }) => id === recipe.collectionId)
@@ -39,30 +49,28 @@ const meals = computed(() => {
   const byId = new Map(recipes.value?.map((recipe) => [recipe.id, recipe]))
   return recipes.value && plan.value?.meals.map((meal) => ({ meal, recipe: meal.kind === 'recipe' ? byId.get(meal.recipeId) : undefined, when: `${formatWeekday(addDays(week.value, meal.day))} ${meal.slot}` }))
 })
-const { error, run } = useAction()
 
-async function use() {
-  if (!plan.value) return
-  const replaced = await mealsReplacedBy(plan.value, week.value)
-  const names = replaced.map(titleOf).join(', ')
-  if (replaced.length && !(await ask(`Replace these meals of the week? ${names}`, 'Replace'))) return
-  await applyPlan(plan.value, week.value)
-  router.push({ path: '/week', query: { week: week.value } })
-}
+const remove = () => act(async () => {
+  if (!(await ask(`Delete the plan “${plan.value!.name}”? Its recipes stay, and so do the weeks that you filled from it.`, 'Delete'))) return
+  // Its collection is only known while it is there.
+  const target = parent.value
+  await deletePlan(props.id)
+  returnTo(router, target)
+})
 </script>
 
 <template>
-  <RouterLink class="back" :to="back">‹ {{ collection?.name ?? 'Collections' }}</RouterLink>
+  <TopBar :title="plan?.name" :parent="parent">
+    <template v-if="plan" #tools>
+      <IconButton icon="edit" :label="`Edit ${plan.name}`" @click="open = 'edit'" />
+      <MoreMenu :label="`More for ${plan.name}`">
+        <MenuItem icon="export" @click="open = 'export'">Export</MenuItem>
+        <MenuItem icon="remove" @click="remove">Delete</MenuItem>
+      </MoreMenu>
+    </template>
+  </TopBar>
   <template v-if="plan">
-    <h1>{{ plan.name }}</h1>
-    <div class="actions">
-      <button @click="run(use)">Use for the week of {{ formatDay(week, { month: 'short', day: 'numeric' }) }}</button>
-      <button type="button" class="secondary" @click="editing = true">Edit</button>
-      <ExportButton label="Export" title="Export this plan" :make="() => exportPlan(id)" />
-    </div>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <PlanMove v-if="collection" :plan-id="id" :current="collection" />
-    <p class="notes">{{ plan.overview }}</p>
+    <button type="button" @click="fillWeek(plan, week)">Use for the week of {{ formatDay(week, { month: 'short', day: 'numeric' }) }}</button>
     <ul>
       <li v-for="({ meal, recipe, when }, index) in meals" :key="index">
         <RouterLink v-if="recipe && meal.kind === 'recipe'" class="row" :to="`/recipes/${recipe.id}`">
@@ -74,7 +82,9 @@ async function use() {
         </p>
       </li>
     </ul>
-    <PlanSheet v-if="editing" :plan="plan" @deleted="router.replace(back)" @close="editing = false" />
+    <FoldedText v-if="plan.overview" :key="id" :text="plan.overview" label="Whole introduction" />
+    <PlanSheet v-if="open === 'edit'" :plan="plan" @close="open = undefined" />
+    <ExportSheet v-if="open === 'export'" title="Export this plan" :make="() => exportPlan(id)" @close="open = undefined" />
   </template>
   <p v-else-if="plan === null" class="empty">This plan no longer exists.</p>
 </template>

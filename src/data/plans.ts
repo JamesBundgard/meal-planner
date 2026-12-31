@@ -53,27 +53,21 @@ async function checkName(id: string, name: string, collection: Collection | unde
   if (taken) throw new UserError(`“${collection.name}” already has a plan called “${taken.name}”.`)
 }
 
-export async function renamePlan(id: string, input: string): Promise<void> {
-  const name = cleanName(input)
-  if (!name) throw new UserError('A plan needs a name.')
+/** Renames a plan, moves it to another collection, or both. */
+export async function changePlan(id: string, change: { name?: string; collectionId?: string }): Promise<void> {
   await db.transaction('rw', db.collections, db.plans, async () => {
     const plan = await db.plans.get(id)
     if (!plan) throw new UserError('This plan no longer exists.')
-    await checkName(id, name, await db.collections.get(plan.collectionId))
-    await db.plans.update(id, { name })
+    const name = change.name === undefined ? plan.name : cleanName(change.name)
+    if (!name) throw new UserError('A plan needs a name.')
+    const collection = await db.collections.get(change.collectionId ?? plan.collectionId)
+    if (!collection && change.collectionId) throw new UserError('This collection no longer exists.')
+    await checkName(id, name, collection)
+    await db.plans.update(id, { name, collectionId: change.collectionId ?? plan.collectionId })
   })
 }
 
 /** Deletes a plan. Its recipes stay, and so do the weeks that were filled from it: those have meals of their own. */
 export async function deletePlan(id: string): Promise<void> {
   await db.plans.delete(id)
-}
-
-export async function movePlan(id: string, collectionId: string): Promise<void> {
-  await db.transaction('rw', db.collections, db.plans, async () => {
-    const [plan, target] = [await db.plans.get(id), await db.collections.get(collectionId)]
-    if (!plan || !target) throw new UserError('The plan or the collection no longer exists.')
-    await checkName(id, plan.name, target)
-    await db.plans.update(id, { collectionId })
-  })
 }

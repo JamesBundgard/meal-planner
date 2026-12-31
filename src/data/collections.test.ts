@@ -4,7 +4,7 @@ import { UserError } from '../domain/userError'
 import { deleteCollection, listCollections, listContents, saveCollection } from './collections'
 import { db, PlannerDb } from './db'
 import { listMeals } from './meals'
-import { applyPlan, deletePlan, movePlan, renamePlan } from './plans'
+import { applyPlan, changePlan, deletePlan } from './plans'
 import { saveRecipe } from './recipes'
 import { dinner, reset } from './testing'
 
@@ -34,7 +34,7 @@ test('names are unique, and "Saved" keeps its name', async () => {
 
 test('only an empty collection can be deleted', async () => {
   await expect(deleteCollection('book')).rejects.toThrow('still has plans')
-  for (const id of ['a', 'b']) await movePlan(id, 'saved')
+  for (const id of ['a', 'b']) await changePlan(id, { collectionId: 'saved' })
   await deleteCollection('book')
   expect(await groups()).toEqual([['Saved', ['c', 'b', 'a']]])
 })
@@ -51,21 +51,21 @@ test('a collection with only recipes can’t be deleted, and neither can "Saved"
 
 test('a plan can’t move to where its name is taken', async () => {
   await db.plans.put(plan('e', 'WEEK 1', 'book'))
-  await expect(movePlan('e', 'saved')).rejects.toThrow('already has a plan')
-  await expect(movePlan('a', 'gone')).rejects.toThrow('no longer exists')
-  await movePlan('c', 'saved')
+  await expect(changePlan('e', { collectionId: 'saved' })).rejects.toThrow('already has a plan')
+  await expect(changePlan('a', { collectionId: 'gone' })).rejects.toThrow('no longer exists')
+  await changePlan('c', { collectionId: 'saved' })
 })
 
 test('a plan can get a name that is free in its collection', async () => {
   await db.plans.put(plan('e', 'Week 1', 'book'))
-  await renamePlan('a', '  Easy   week ')
+  await changePlan('a', { name: '  Easy   week ' })
   expect((await db.plans.get('a'))!.name).toBe('Easy week')
   // Its own name in another spelling is free too, and so is one that is only taken elsewhere.
-  await renamePlan('a', 'EASY week')
-  await renamePlan('c', 'Easy week')
-  await expect(renamePlan('b', 'easy  Week')).rejects.toThrow('“Book 2” already has a plan called “EASY week”.')
-  await expect(renamePlan('b', '  ')).rejects.toThrow('needs a name')
-  await expect(renamePlan('gone', 'x')).rejects.toThrow('no longer exists')
+  await changePlan('a', { name: 'EASY week' })
+  await changePlan('c', { name: 'Easy week' })
+  await expect(changePlan('b', { name: 'easy  Week' })).rejects.toThrow('“Book 2” already has a plan called “EASY week”.')
+  await expect(changePlan('b', { name: '  ' })).rejects.toThrow('needs a name')
+  await expect(changePlan('gone', { name: 'x' })).rejects.toThrow('no longer exists')
   expect(await groups()).toEqual([['Saved', ['c']], ['Book 2', ['a', 'e', 'b']]])
 })
 

@@ -5,9 +5,9 @@ import { listRecipes } from '../../data/recipes'
 import { findRecipes } from '../../domain/tags'
 import { useLiveQuery } from '../useLiveQuery'
 import AppSheet from './AppSheet.vue'
-import CollectionSelect from './CollectionSelect.vue'
+import RecipeFacts from './RecipeFacts.vue'
+import RecipeFilters from './RecipeFilters.vue'
 import RecipePicture from './RecipePicture.vue'
-import TagFilter from './TagFilter.vue'
 
 defineProps<{ title: string }>()
 const emit = defineEmits<{ pick: [what: Recipe | string]; close: [] }>()
@@ -23,14 +23,12 @@ const matches = computed(() => findRecipes(recipes.value ?? [], text.value, tags
   <AppSheet :title="title" @close="emit('close')">
     <input v-model="text" class="field" aria-label="Search recipes or type a meal" placeholder="Search recipes, or type a meal" autocomplete="off" />
     <button v-if="text.trim()" type="button" class="secondary add-text" @click="emit('pick', text)">Add “{{ text.trim() }}” without a recipe</button>
-    <CollectionSelect v-model="collectionId" all class="below" />
-    <TagFilter v-model="tags" :matches="matches" />
+    <RecipeFilters v-model:collection-id="collectionId" v-model:tags="tags" :matches="matches" />
     <ul>
       <li v-for="recipe in matches" :key="recipe.id">
-        <button type="button" class="row plain" @click="emit('pick', recipe)">
+        <button type="button" class="row" @click="emit('pick', recipe)">
           <RecipePicture class="thumb" :recipe-id="recipe.id" />
-          <span>{{ recipe.name }}</span>
-          <small v-if="recipe.rating !== undefined">{{ recipe.rating }}/10</small>
+          <span>{{ recipe.name }}<small class="facts"><RecipeFacts :recipe="recipe" /></small></span>
         </button>
       </li>
     </ul>

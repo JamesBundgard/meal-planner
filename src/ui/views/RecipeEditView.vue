@@ -7,6 +7,7 @@ import CollectionSelect from '../components/CollectionSelect.vue'
 import IngredientRows from '../components/IngredientRows.vue'
 import NutritionFields from '../components/NutritionFields.vue'
 import TagInput from '../components/TagInput.vue'
+import TopBar from '../components/TopBar.vue'
 import { readIndex } from '../../data/ingredients'
 import { getRecipe, listRecipes, saveRecipe } from '../../data/recipes'
 import { dropDraft, keepDraft, takeDraft } from '../draft'
@@ -120,8 +121,7 @@ async function save() {
 </script>
 
 <template>
-  <button type="button" class="back" @click="returnTo(router, id ? `/recipes/${id}` : '/recipes')">‹ Cancel</button>
-  <h1>{{ id ? 'Edit recipe' : 'New recipe' }}</h1>
+  <TopBar :title="id ? 'Edit recipe' : 'New recipe'" :parent="id ? `/recipes/${id}` : '/recipes'" />
   <form v-if="status === 'ready'" class="stack" @submit.prevent="save">
     <label>
       Name

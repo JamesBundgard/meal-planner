@@ -1,26 +1,37 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { exportEverything, hasContent as readHasContent } from '../../data/exportLibrary'
 import { CLIENT_ID } from '../../drive/auth'
 import { formatWeek } from '../formatDates'
+import type { IconName } from '../icons'
 import { useLibraryImport } from '../useLibraryImport'
 import { useLiveQuery } from '../useLiveQuery'
 import { count } from '../words'
 import AppSheet from './AppSheet.vue'
 import DriveSheet from './DriveSheet.vue'
-import ExportButton from './ExportButton.vue'
+import ExportSheet from './ExportSheet.vue'
 
+/** Import, export and Google Drive. The page decides where the actions go. Their questions and results show here. */
 const { busy, outcomes, question, weekQuestion, load } = useLibraryImport()
 const hasContent = useLiveQuery(readHasContent)
 const driveOpen = ref(false)
+const exporting = ref(false)
+const input = useTemplateRef('input')
 /** Without a client ID, only development says how to set it up. */
 const hasDrive = Boolean(CLIENT_ID) || import.meta.env.DEV
 
-async function choose(event: Event) {
-  const input = event.target as HTMLInputElement
-  const files = [...(input.files ?? [])]
+const actions = computed(() => {
+  const all: { icon: IconName; label: string; run: () => void }[] = [{ icon: 'import', label: 'Import files', run: () => input.value?.click() }]
+  if (hasContent.value) all.push({ icon: 'export', label: 'Export everything', run: () => (exporting.value = true) })
+  if (hasDrive) all.push({ icon: 'drive', label: 'Google Drive', run: () => (driveOpen.value = true) })
+  return all
+})
+defineExpose({ actions })
+
+async function choose() {
+  const files = [...(input.value?.files ?? [])]
   if (files.length) await load(files)
-  input.value = ''
+  if (input.value) input.value.value = ''
 }
 
 const loadFromDrive = (name: string, text: string) => load([{ name, text: async () => text }])
@@ -28,14 +39,9 @@ const loadFromDrive = (name: string, text: string) => load([{ name, text: async 
 
 <template>
   <div class="import">
-    <div class="actions">
-      <label class="button secondary">
-        {{ busy ? 'Importing…' : 'Import files' }}
-        <input type="file" accept=".json,application/json" multiple :disabled="busy" @change="choose" />
-      </label>
-      <ExportButton v-if="hasContent" label="Export everything" title="Export everything" :make="exportEverything" />
-      <button v-if="hasDrive" type="button" class="secondary" @click="driveOpen = true">Google Drive</button>
-    </div>
+    <input ref="input" type="file" accept=".json,application/json" multiple hidden :disabled="busy" @change="choose" />
+    <p v-if="busy" role="status">Importing…</p>
+    <ExportSheet v-if="exporting" title="Export everything" :make="exportEverything" @close="exporting = false" />
     <DriveSheet v-if="driveOpen" :load="loadFromDrive" @close="driveOpen = false" />
     <div v-for="(outcome, index) in outcomes" :key="index" role="status">
       <p v-if="outcomes.length > 1" class="line"><strong>{{ outcome.file }}</strong></p>
@@ -105,4 +111,5 @@ const loadFromDrive = (name: string, text: string) => load([{ name, text: async 
 .sizes { display: block; }
 .sheet ul { margin: 0; }
 .actions { flex-wrap: wrap; }
+.import p { margin: 0.5rem 0; }
 </style>

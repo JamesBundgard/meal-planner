@@ -7,29 +7,36 @@ const folded = reactive(new Set<string>())
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { SAVED } from '../../domain/collection'
 import CollectionSheet from '../components/CollectionSheet.vue'
-import ExportButton from '../components/ExportButton.vue'
+import ExportSheet from '../components/ExportSheet.vue'
+import IconButton from '../components/IconButton.vue'
+import MenuItem from '../components/MenuItem.vue'
+import MoreMenu from '../components/MoreMenu.vue'
+import PlanCard from '../components/PlanCard.vue'
 import RecipePicture from '../components/RecipePicture.vue'
-import { titleOf, withNames } from '../../domain/meal'
-import type { Plan } from '../../domain/plan'
-import { listContents } from '../../data/collections'
+import TopBar from '../components/TopBar.vue'
+import { deleteCollection, listContents } from '../../data/collections'
 import { exportCollection } from '../../data/exportLibrary'
+import { returnTo } from '../navigation'
+import { act } from '../useAction'
 import { useLiveQuery } from '../useLiveQuery'
 
 const props = defineProps<{ id: string }>()
-const route = useRoute()
 const router = useRouter()
-const query = computed(() => ({ week: route.query.week }))
 
 const contents = useLiveQuery(listContents)
 const content = computed(() => contents.value?.find(({ collection }) => collection.id === props.id))
 /** Of all recipes, because a plan can use those of other collections. */
 const names = computed(() => new Map(contents.value?.flatMap(({ recipes }) => recipes.map(({ id, name }) => [id, name]))))
-/** The recipes to picture, each once. More than seven would be too narrow to see. */
-const pictured = ({ meals }: Plan) => [...new Set(meals.flatMap((meal) => (meal.kind === 'recipe' ? meal.recipeId : [])))].slice(0, 7)
-const editing = ref(false)
+const open = ref<'edit' | 'export'>()
+
+/** Says so when it still holds something. An empty one is easily made again, so there is no question. */
+const remove = () => act(async () => {
+  await deleteCollection(props.id)
+  returnTo(router, '/collections')
+})
 
 function fold(part: string, event: Event) {
   if ((event.target as HTMLDetailsElement).open) folded.delete(part)
@@ -38,22 +45,21 @@ function fold(part: string, event: Event) {
 </script>
 
 <template>
-  <RouterLink class="back" :to="{ path: '/collections', query }">‹ Collections</RouterLink>
+  <TopBar :title="content?.collection.name" parent="/collections">
+    <template v-if="content" #tools>
+      <IconButton v-if="id !== SAVED.id" icon="edit" :label="`Edit ${content.collection.name}`" @click="open = 'edit'" />
+      <MoreMenu v-if="id !== SAVED.id || content.plans.length || content.recipes.length" :label="`More for ${content.collection.name}`">
+        <MenuItem v-if="content.plans.length || content.recipes.length" icon="export" @click="open = 'export'">Export</MenuItem>
+        <MenuItem v-if="id !== SAVED.id" icon="remove" @click="remove">Delete</MenuItem>
+      </MoreMenu>
+    </template>
+  </TopBar>
   <template v-if="content">
-    <h1>{{ content.collection.name }}</h1>
-    <div v-if="id !== SAVED.id || content.plans.length || content.recipes.length" class="actions">
-      <button v-if="id !== SAVED.id" type="button" class="secondary" @click="editing = true">Edit</button>
-      <ExportButton v-if="content.plans.length || content.recipes.length" label="Export" :title="`Export “${content.collection.name}”`" :make="() => exportCollection(id)" />
-    </div>
     <details :open="!folded.has(`${id} plans`)" @toggle="fold(`${id} plans`, $event)">
       <summary><h2>Plans</h2><small>{{ content.plans.length }}</small></summary>
       <ul v-if="content.plans.length" class="cards">
         <li v-for="plan in content.plans" :key="plan.id">
-          <RouterLink class="card" :to="{ path: `/plans/${plan.id}`, query }">
-            <span class="strip"><RecipePicture v-for="recipeId in pictured(plan)" :key="recipeId" :recipe-id="recipeId" /></span>
-            <strong>{{ plan.name }}</strong>
-            <small>{{ withNames(plan.meals, names).map(titleOf).join(' · ') }}</small>
-          </RouterLink>
+          <PlanCard :plan="plan" :names="names" :to="`/plans/${plan.id}`" />
         </li>
       </ul>
       <p v-else class="empty">{{ id === SAVED.id ? 'No plans yet. Weeks that you save as a plan come here.' : 'No plans yet. Open a plan to move it here.' }}</p>
@@ -73,19 +79,13 @@ function fold(part: string, event: Event) {
       </template>
       <p v-else class="empty">{{ id === SAVED.id ? 'No recipes yet. Recipes that you add come here.' : 'No recipes yet. Edit a recipe to move it here.' }}</p>
     </details>
-    <CollectionSheet
-      v-if="editing"
-      :collection="content.collection"
-      :is-empty="!content.plans.length && !content.recipes.length"
-      @deleted="router.replace({ path: '/collections', query })"
-      @close="editing = false"
-    />
+    <CollectionSheet v-if="open === 'edit'" :collection="content.collection" @close="open = undefined" />
+    <ExportSheet v-if="open === 'export'" :title="`Export “${content.collection.name}”`" :make="() => exportCollection(id)" @close="open = undefined" />
   </template>
   <p v-else-if="contents" class="empty">This collection no longer exists.</p>
 </template>
 
 <style scoped>
-.actions { margin: 0 0 1.25rem; }
 details { border-top: 1px solid var(--line); }
 summary { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; padding: 0.5rem 0.25rem; cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
@@ -93,5 +93,4 @@ summary::before { content: '›'; flex: none; width: 1rem; color: var(--accent);
 details[open] > summary::before { transform: rotate(90deg); }
 summary h2 { flex: 1; margin: 0; }
 .cards { margin: 0.25rem 0 1.5rem; }
-.card { overflow-wrap: anywhere; }
 </style>

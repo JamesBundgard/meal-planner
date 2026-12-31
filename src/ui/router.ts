@@ -4,6 +4,7 @@ import CollectionsView from './views/CollectionsView.vue'
 import CollectionView from './views/CollectionView.vue'
 import IngredientsView from './views/IngredientsView.vue'
 import IngredientView from './views/IngredientView.vue'
+import PlansView from './views/PlansView.vue'
 import PlanView from './views/PlanView.vue'
 import RecipeEditView from './views/RecipeEditView.vue'
 import RecipeView from './views/RecipeView.vue'
@@ -19,6 +20,7 @@ export const createAppRouter = (history: RouterHistory) => createRouter({
     { path: '/week', component: WeekView },
     { path: '/collections', component: CollectionsView },
     { path: '/collections/:id', component: CollectionView, props: true },
+    { path: '/plans', component: PlansView },
     { path: '/plans/:id', component: PlanView, props: true },
     { path: '/recipes', component: RecipesView },
     { path: '/recipes/new', component: RecipeEditView },

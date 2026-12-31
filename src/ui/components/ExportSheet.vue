@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
 import { toBlob, type LibraryFile } from '../../data/exportLibrary'
 import { UserError } from '../../domain/userError'
 import { useAction } from '../useAction'
 import { count, formatSize } from '../words'
 import AppSheet from './AppSheet.vue'
 
-const props = defineProps<{ label: string; title: string; make: () => Promise<LibraryFile | null> }>()
+const props = defineProps<{ title: string; make: () => Promise<LibraryFile | null> }>()
+const emit = defineEmits<{ close: [] }>()
 
-const open = ref(false)
 const file = shallowRef<LibraryFile & { data: Blob }>()
 const { error, run } = useAction('The file could not be prepared. Close this and try again.')
 const saved = ref(false)
@@ -23,16 +23,11 @@ const contents = computed(() => {
   return `${parts.join(', ')} (${formatSize(file.value.data.size)})`
 })
 
-async function prepare() {
-  open.value = true
-  file.value = undefined
-  saved.value = false
-  await run(async () => {
-    const made = await props.make()
-    if (!made) throw new UserError('This no longer exists, so there is nothing to export.')
-    file.value = { ...made, data: toBlob(made.library) }
-  })
-}
+onMounted(() => run(async () => {
+  const made = await props.make()
+  if (!made) throw new UserError('This no longer exists, so there is nothing to export.')
+  file.value = { ...made, data: toBlob(made.library) }
+}))
 
 function save() {
   if (!file.value) return
@@ -48,8 +43,7 @@ function save() {
 </script>
 
 <template>
-  <button type="button" class="secondary" @click="prepare">{{ label }}</button>
-  <AppSheet v-if="open" :title="title" @close="open = false">
+  <AppSheet :title="title" @close="emit('close')">
     <div class="stack">
       <template v-if="file">
         <p class="line">{{ file.filename }}<br /><small>{{ contents }}</small></p>

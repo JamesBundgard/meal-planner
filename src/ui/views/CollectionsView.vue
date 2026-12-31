@@ -1,34 +1,38 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref, useTemplateRef } from 'vue'
+import AppIcon from '../components/AppIcon.vue'
 import CollectionSheet from '../components/CollectionSheet.vue'
+import IconButton from '../components/IconButton.vue'
 import LibraryFiles from '../components/LibraryFiles.vue'
+import MenuItem from '../components/MenuItem.vue'
+import MoreMenu from '../components/MoreMenu.vue'
+import TopBar from '../components/TopBar.vue'
 import { listContents } from '../../data/collections'
 import { useLiveQuery } from '../useLiveQuery'
 import { count } from '../words'
 
-const route = useRoute()
-/** Set when a week is waiting for a plan. */
-const week = computed(() => route.query.week)
 const contents = useLiveQuery(listContents)
 const adding = ref(false)
+const files = useTemplateRef('files')
 </script>
 
 <template>
-  <RouterLink class="back" :to="week ? { path: '/week', query: { week } } : '/recipes'">‹ {{ week ? 'Week' : 'Recipes' }}</RouterLink>
-  <header class="bar">
-    <h1>Collections</h1>
-    <button type="button" @click="adding = true">New collection</button>
-  </header>
-  <p v-if="week">Open a collection to choose a plan for the week.</p>
+  <TopBar title="Collections" parent="/recipes">
+    <template #tools>
+      <IconButton icon="add" label="New collection" @click="adding = true" />
+      <MoreMenu label="More for collections">
+        <MenuItem v-for="{ icon, label, run } in files?.actions" :key="label" :icon="icon" @click="run">{{ label }}</MenuItem>
+      </MoreMenu>
+    </template>
+  </TopBar>
+  <LibraryFiles ref="files" />
   <ul>
     <li v-for="{ collection, plans, recipes } in contents" :key="collection.id">
-      <RouterLink class="row" :to="{ path: `/collections/${collection.id}`, query: { week } }">
+      <RouterLink class="row" :to="`/collections/${collection.id}`">
         <span>{{ collection.name }}<small>{{ count(plans.length, 'plan') }}, {{ count(recipes.length, 'recipe') }}</small></span>
-        <small aria-hidden="true">›</small>
+        <AppIcon name="next" />
       </RouterLink>
     </li>
   </ul>
-  <LibraryFiles />
   <CollectionSheet v-if="adding" @close="adding = false" />
 </template>

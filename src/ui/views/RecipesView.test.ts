@@ -34,7 +34,7 @@ async function importFile() {
   await chooseFile(FILE)
   await vi.waitFor(() => expect(screen.page.get('dialog').text()).toMatch(/library\.json has different versions of these:.*Easy days.*Pilaf/s))
 }
-const expectOutcome = (text: string) => vi.waitFor(() => expect(screen.page.get('[role=status]').text()).toContain(text))
+const expectOutcome = (text: string) => vi.waitFor(() => expect(screen.page.get('main [role=status]').text()).toContain(text))
 const expectPage = (text: string) => vi.waitFor(() => expect(screen.page.get('main').text()).toContain(text))
 
 beforeEach(async () => {
@@ -59,6 +59,7 @@ test('an import with names that are taken replaces them after “Overwrite”', 
   await screen.press('Shopping')
   await screen.expectList(['Rice 3 cups'])
   await screen.press('Recipes')
+  await screen.press('More for recipes')
   await screen.press('Collections')
   await screen.press('Saved')
   await screen.press('Easy days')
@@ -74,6 +75,7 @@ test('an import with names that are taken only adds what is new after “Keep mi
   await screen.press('Shopping')
   await screen.expectList(['Rice 2 cups'])
   await screen.press('Recipes')
+  await screen.press('More for recipes')
   await screen.press('Collections')
   await screen.press('Saved')
   await screen.press('Easy days')
@@ -86,6 +88,7 @@ test('nutrition goes into an export and comes back, and stays the same for other
   const saved: Blob[] = []
   vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => `blob:${saved.push(blob as Blob)}`)
   screen = await openApp('/recipes/broth')
+  await screen.press('More for Broth')
   await screen.press('Export')
   await screen.press('Save file')
   await vi.waitFor(() => expect(saved).toHaveLength(1))
@@ -134,6 +137,7 @@ test('going back from a recipe keeps the search, the tags and the collection', a
 
   // A search does not hide the recipes of a collection that is opened from its own page.
   await search().setValue('pea')
+  await screen.press('More for recipes')
   await screen.press('Collections')
   await screen.press('My Book')
   await screen.press('Search these recipes')

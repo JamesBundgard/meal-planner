@@ -2,16 +2,22 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ask } from '../ask'
-import ExportButton from '../components/ExportButton.vue'
+import ExportSheet from '../components/ExportSheet.vue'
+import IconButton from '../components/IconButton.vue'
+import MenuItem from '../components/MenuItem.vue'
+import MoreMenu from '../components/MoreMenu.vue'
+import RecipeFacts from '../components/RecipeFacts.vue'
 import RecipePicture from '../components/RecipePicture.vue'
 import ServingsStepper from '../components/ServingsStepper.vue'
+import TopBar from '../components/TopBar.vue'
+import WeekSheet from '../components/WeekSheet.vue'
 import { listCollections } from '../../data/collections'
 import { exportRecipe } from '../../data/exportLibrary'
 import { deleteRecipe, getRecipe } from '../../data/recipes'
 import { NUTRIENTS } from '../../domain/nutrition'
 import { scaleIngredient } from '../../domain/scaleLine'
-import { goBack, returnTo } from '../navigation'
-import { useAction } from '../useAction'
+import { returnTo } from '../navigation'
+import { act } from '../useAction'
 import { useLiveQuery } from '../useLiveQuery'
 
 const props = defineProps<{ id: string }>()
@@ -52,41 +58,49 @@ const nutrition = computed(() =>
   }),
 )
 
-const { error, run } = useAction('This could not be deleted. Try again.')
-async function remove() {
+const open = ref<'week' | 'export'>()
+const remove = () => act(async () => {
   if (!recipe.value || !(await ask(`Delete “${recipe.value.name}”?`, 'Delete'))) return
   await deleteRecipe(props.id)
   returnTo(router, '/recipes')
-}
+})
 </script>
 
 <template>
-  <button type="button" class="back" @click="goBack(router, '/recipes')">‹ Back</button>
-  <template v-if="recipe">
-    <h1>{{ recipe.name }}</h1>
-    <RecipePicture class="picture" :recipe-id="id" />
-    <p class="facts">
-      <RouterLink v-if="collection" :to="`/collections/${collection.id}`">{{ collection.name }}</RouterLink>
-      <span v-if="recipe.rating !== undefined">{{ recipe.rating }}/10</span>
-      <span v-if="recipe.ratingNote">{{ recipe.ratingNote }}</span>
-      <span v-if="recipe.activeMinutes">{{ recipe.activeMinutes }} min active</span>
-      <span v-if="recipe.makes">{{ recipe.makes }}</span>
-    </p>
-    <ul v-if="recipe.tags.length" class="tags" aria-label="Tags">
-      <li v-for="tag in recipe.tags" :key="tag">{{ tag }}</li>
-    </ul>
-    <p v-if="recipe.description" class="notes">{{ recipe.description }}</p>
-    <ServingsStepper v-model="servings" :label="servingsLabel" />
-
-    <template v-if="ingredients?.length">
-      <h2>Ingredients</h2>
-      <ul>
-        <li v-for="({ text, swaps }, index) in ingredients" :key="index" class="line">
-          {{ text }}
-          <small v-if="swaps.length" class="swaps">or {{ swaps.join(', or ') }}</small>
-        </li>
-      </ul>
+  <TopBar parent="/recipes">
+    <template v-if="recipe" #tools>
+      <IconButton icon="plan" :label="`Add ${recipe.name} to a week`" @click="open = 'week'" />
+      <IconButton icon="edit" :label="`Edit ${recipe.name}`" :to="`/recipes/${id}/edit`" />
+      <MoreMenu :label="`More for ${recipe.name}`">
+        <MenuItem icon="export" @click="open = 'export'">Export</MenuItem>
+        <MenuItem icon="remove" @click="remove">Delete</MenuItem>
+      </MoreMenu>
     </template>
+  </TopBar>
+  <template v-if="recipe">
+    <RecipePicture class="picture" :recipe-id="id" />
+    <h1>{{ recipe.name }}</h1>
+    <div class="facts">
+      <RecipeFacts :recipe="recipe" />
+      <span v-if="recipe.ratingNote">{{ recipe.ratingNote }}</span>
+      <span v-if="recipe.makes">{{ recipe.makes }}</span>
+      <ul v-if="recipe.tags.length" class="tags" aria-label="Tags">
+        <li v-for="tag in recipe.tags" :key="tag">{{ tag }}</li>
+      </ul>
+      <RouterLink v-if="collection" :to="`/collections/${collection.id}`">{{ collection.name }}</RouterLink>
+    </div>
+    <p v-if="recipe.description" class="notes">{{ recipe.description }}</p>
+
+    <div class="line-of">
+      <h2>{{ ingredients?.length ? 'Ingredients' : recipe.makes ? 'Batches' : 'Servings' }}</h2>
+      <ServingsStepper v-model="servings" :label="servingsLabel" />
+    </div>
+    <ul v-if="ingredients?.length" class="ingredients">
+      <li v-for="({ text, swaps }, index) in ingredients" :key="index" class="line">
+        {{ text }}
+        <small v-if="swaps.length" class="swaps">or {{ swaps.join(', or ') }}</small>
+      </li>
+    </ul>
     <template v-if="recipe.steps.length">
       <h2>Instructions</h2>
       <p v-if="servings !== recipe.servings" class="empty">Amounts in the instructions are for {{ recipe.makes ? 'one batch' : `${recipe.servings} servings` }}.</p>
@@ -106,12 +120,15 @@ async function remove() {
     </template>
     <p v-if="recipe.link"><a :href="recipe.link" target="_blank" rel="noopener noreferrer">Open original recipe</a></p>
 
-    <div class="actions">
-      <RouterLink class="button" :to="`/recipes/${id}/edit`">Edit</RouterLink>
-      <ExportButton label="Export" title="Export this recipe" :make="() => exportRecipe(id)" />
-      <button class="secondary" @click="run(remove)">Delete</button>
-    </div>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <WeekSheet v-if="open === 'week'" :recipe="recipe" :servings="servings" @close="open = undefined" />
+    <ExportSheet v-if="open === 'export'" title="Export this recipe" :make="() => exportRecipe(id)" @close="open = undefined" />
   </template>
   <p v-else-if="recipe === null" class="empty">This recipe no longer exists.</p>
 </template>
+
+<style scoped>
+h1 { margin: 0.75rem 0 0.5rem; }
+.line-of { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.5rem; margin-top: 1rem; }
+.line-of h2 { margin: 0; }
+.ingredients { margin-top: 0.25rem; }
+</style>

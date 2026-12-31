@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from 'vue'
+import IconButton from './IconButton.vue'
 
 defineProps<{ title: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -12,9 +13,9 @@ onMounted(() => dialog.value?.showModal())
   <!-- A click on the dialog element itself is a click on the backdrop. -->
   <dialog ref="dialog" :aria-label="title" @close="emit('close')" @click.self="dialog?.close()">
     <div class="sheet">
-      <header class="bar">
+      <header class="top">
         <h2>{{ title }}</h2>
-        <button type="button" class="secondary" @click="dialog?.close()">Close</button>
+        <div class="tools"><IconButton icon="close" label="Close" @click="dialog?.close()" /></div>
       </header>
       <slot />
     </div>

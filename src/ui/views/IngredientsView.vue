@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { listIngredients, listUnmatched } from '../../data/ingredients'
 import { SECTIONS } from '../../domain/sections'
+import TopBar from '../components/TopBar.vue'
 import { useLiveQuery } from '../useLiveQuery'
 import { count } from '../words'
 
@@ -16,8 +17,7 @@ const titles = new Map(SECTIONS.map(({ id, title }) => [id, title]))
 </script>
 
 <template>
-  <RouterLink class="back" to="/recipes">‹ Recipes</RouterLink>
-  <h1>Ingredients</h1>
+  <TopBar title="Ingredients" parent="/recipes" />
   <template v-if="unmatched?.length">
     <h2>Lines without an ingredient</h2>
     <p class="empty">These go on the shopping list as typed. Edit the recipe to pick or add their ingredient.</p>

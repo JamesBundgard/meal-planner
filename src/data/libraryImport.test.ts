@@ -11,7 +11,7 @@ import { listContents, saveCollection } from './collections'
 import { db } from './db'
 import { importLibrary as importWith } from './importLibrary'
 import { putMeal } from './meals'
-import { movePlan } from './plans'
+import { changePlan } from './plans'
 import { saveRecipe } from './recipes'
 import { dinner, reset } from './testing'
 
@@ -322,7 +322,7 @@ test('an overwrite moves a plan back, and "keep mine" leaves it', async () => {
   const both = fileIn(BOOK, 'Week 1', [make('a', 'Chili')])
   await importLibrary(both)
   await saveCollection('Favorites', 'fav')
-  await movePlan('id of Week 1', 'fav')
+  await changePlan('id of Week 1', { collectionId: 'fav' })
   const conflicts = { plans: [{ ...ref('Week 1'), newCollection: 'My Book' }], recipes: [], canKeep: false }
   expect(await importLibrary(both)).toEqual({ conflicts })
   expect(await importLibrary(both, 'keep')).toEqual({ ...EMPTY, kept: ['Week 1'] })

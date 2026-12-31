@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import type { Ingredient, RecipeIngredient } from '../../domain/ingredient'
 import { IngredientIndex, isUnmatched, nameIn, readEntries } from '../../domain/ingredientIndex'
 import { amountText } from '../formatAmounts'
+import AppIcon from './AppIcon.vue'
 import IngredientFields from './IngredientFields.vue'
 
 /** The ingredient list as it is stored. What this recipe adds to it is kept apart until the recipe is saved. */
@@ -123,7 +124,7 @@ defineExpose({ finish })
             @click="open = open === key ? undefined : key"
           >
             <span><strong v-if="isUnmatched(entry)" class="error">Not in your ingredient list. </strong>{{ summary(entry) }}</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+            <AppIcon name="next" />
           </button>
           <IngredientFields
             v-if="open === key" :key="entry.text" :model-value="entry" :index="index" :names="id"
@@ -145,6 +146,6 @@ ul { margin: 0.375rem 0 0; }
 ul li { padding: 0.5rem 0; }
 .summary { display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2.75rem; padding: 0.25rem 0.875rem; border: 0; background: none; color: var(--muted); font-size: 0.875rem; font-weight: 400; text-align: left; }
 .summary span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.summary svg { flex: none; width: 1.25rem; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.summary[aria-expanded='true'] svg { transform: rotate(90deg); }
+.summary .icon { width: 1.25rem; color: var(--accent); }
+.summary[aria-expanded='true'] .icon { transform: rotate(90deg); }
 </style>
