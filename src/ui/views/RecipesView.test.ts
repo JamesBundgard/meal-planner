@@ -157,3 +157,18 @@ test('the rating note is with the notes of a recipe, also when it has no others'
   await vi.waitFor(() => expect(notes()).toEqual(['Less sugar']))
   expect(screen.page.findAll('h2').map((title) => title.text())).toContain('Notes')
 })
+
+test('the list and the choice of a meal show the calories of the whole recipe, where they are known', async () => {
+  const draft = { collectionId: 'saved', servings: 4, ingredients: [], steps: [], link: '', notes: '', tags: [], rating: 8 }
+  await saveRecipe({ ...draft, name: 'Stew', nutrition: { calories: 750 } }, 'stew')
+  await saveRecipe({ ...draft, name: 'Slaw' }, 'slaw')
+  await saveRecipe({ ...draft, name: 'Jam', makes: 'Makes 1 jar', nutrition: { calories: 50 } }, 'jam')
+  const total = `${(3000).toLocaleString()} cal in total for 4 servings`
+  const facts = (name: string) => screen.page.findAll('li .row').find((row) => row.text().startsWith(name))!.get('.facts').text()
+  screen = await openApp('/recipes')
+  await vi.waitFor(() => expect(facts('Stew')).toContain(total))
+  for (const name of ['Slaw', 'Jam']) expect(facts(name)).not.toContain('cal')
+  await screen.press('Week')
+  await screen.press('Add lunch on Monday')
+  await vi.waitFor(() => expect(facts('Stew')).toContain(total))
+})

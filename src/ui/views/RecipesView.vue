@@ -52,7 +52,7 @@ const matches = computed(() => recipes.value && findRecipes(recipes.value, filte
       <li v-for="recipe in matches" :key="recipe.id">
         <RouterLink class="row" :to="`/recipes/${recipe.id}`">
           <RecipePicture class="thumb" :recipe-id="recipe.id" />
-          <span>{{ recipe.name }}<small class="facts"><RecipeFacts :recipe="recipe" /></small></span>
+          <span>{{ recipe.name }}<small class="facts"><RecipeFacts :recipe="recipe" calories /></small></span>
         </RouterLink>
       </li>
     </ul>
