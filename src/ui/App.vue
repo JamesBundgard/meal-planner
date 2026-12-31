@@ -41,6 +41,6 @@ watch(() => route.path, () => (notice.value = ''))
     <button @click="notice = ''">Close</button>
   </div>
   <!-- Always there, so that screen readers notice what comes into it. -->
-  <div role="status"><p v-if="message" class="toast">{{ message }}</p></div>
+  <div role="status"><p v-if="message" class="toast done">{{ message }}</p></div>
   <component :is="status" />
 </template>
