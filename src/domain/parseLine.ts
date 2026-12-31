@@ -1,5 +1,5 @@
 import { plural } from './plural'
-import { COUNTED, measureOf, PACKAGES, parseAmount, unitNamed, type Amount } from './units'
+import { COUNTED, measureOf, NUMBER as AMOUNT_NUMBER, PACKAGES, parseAmount, toNumber, unitNamed, type Amount } from './units'
 
 /** What a line of text says. `name` is what to buy, as written. */
 export interface LineParts {
@@ -12,6 +12,8 @@ export interface LineParts {
 }
 
 const NUMBER = '[\\d¼½¾⅓⅔⅛⅜⅝⅞]'
+/** One number, or a range such as "2-3". */
+const AMOUNT = `(?:${AMOUNT_NUMBER})(?:\\s*[-–]\\s*(?:${AMOUNT_NUMBER}))?`
 const COUNTED_BY_WORD = new Map(COUNTED.flatMap((unit): [string, string][] => [[unit, unit], [plural(unit), unit]]))
 
 const SIZE_WORD = /^(extra-large|extra-small|small|medium|large|thin)\s+/i
@@ -166,9 +168,34 @@ function splitPlus(line: string): string[] {
 
 const BARE = new RegExp(`^${NUMBER}[\\d¼½¾⅓⅔⅛ /]*(?: ?(teaspoons?|tablespoons?|cups?|tsp|tbsp))?$`, 'i')
 
+const CONTAINERS = [...PACKAGES].flatMap((unit) => [plural(unit), unit]).join('|')
+/** "15 oz can black beans" and "2 15-ounce cans tomatoes". */
+const SIZED = new RegExp(`^(?:(\\d+) )?(\\d+(?:\\.\\d+)?)([ -]?)(fl\\.? oz|fluid ounces?|oz|ounces?|lbs?|pounds?|g|grams?|kg|ml|l)\\.? (${CONTAINERS})(?= )`, 'i')
+
+/** An amount after the name: "flour 2 cups", "flour, 200 g", "eggs x3" or "butter 1/2 cup, melted". */
+const AT_END = new RegExp(`^(.*?\\p{L}.*?),? ([x×] ?)?((?!0)${AMOUNT})( ?[x×])?(?: ?(fl\\.? oz|\\p{L}+)\\.?)?(,.*)?$`, 'iu')
+/** Words after which a number is no amount of the ingredient: "cut into 2", "type 55" or "for 4". */
+const LEADS_ON = /(?:^|[ ,])(?:into|in|to|for|of|at|about|per|each|by|or|and|plus|then|type|no\.?|number|grade|size)$/i
+
+/** The line with its amount in front, where the rest of the app looks for it. An amount that is there already stays. */
+function amountFirst(typed: string): string {
+  // "3x eggs" are 3 eggs.
+  const text = typed.replace(/^(\d+) ?[x×] (?=\p{L})/iu, '$1 ')
+  const sized = SIZED.exec(text)
+  if (sized) return `${sized[1] ?? 1} (${sized[2]}${sized[3]}${sized[4]}) ${text.slice(sized[0].length - sized[5]!.length)}`
+  if (parseAmount(text)) return text
+  const [, name = '', before, amount = '', after, unit = '', rest = ''] = AT_END.exec(text) ?? []
+  if (!name || LEADS_ON.test(name) || /[()]/.test(name + rest)) return text
+  const isUnit = unitNamed(unit) || COUNTED_BY_WORD.has(unit.toLowerCase()) || /^fl/i.test(unit)
+  if (unit && (before || after || !isUnit)) return text
+  // Without a unit, "onion, cut in rings, 2" says too little, and "80/20" is a kind of beef.
+  if (!unit && (name.includes(',') || (/^\d+\/\d+$/.test(amount) && toNumber(amount) >= 1))) return text
+  return `${amount}${unit && ` ${unit}`} ${name}${rest}`
+}
+
 /** Reads a line as one part for each ingredient, or form of it, that it names. */
 export function readLine(line: string): LineParts[] {
-  const text = line.trim().replace(/\s+/g, ' ')
+  const text = amountFirst(line.trim().replace(/\s+/g, ' '))
   if (!text) return []
   const both = /^(salt) and ((?:black )?pepper)\b(.*)$/i.exec(text)
   if (both) return [both[1]!, both[2]!].map((name) => readPiece(`${name[0]!.toUpperCase()}${name.slice(1)}${both[3]}`))

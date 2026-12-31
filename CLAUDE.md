@@ -61,7 +61,11 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 - The order of the store sections is the user's own (`SECTIONS` in `src/domain/sections.ts`).
 
 **Ingredients and tags**
-- The typed line, such as "2 cups rice, rinsed", is the only place to edit an amount. Everything else about the line is read from it.
+- In a recipe, an ingredient is typed as one line, such as "2 cups rice, rinsed". It is read when people leave the field or press Enter: the amount before the name, and only without one there, after it ("rice 2 cups"). A number there can also belong to the name ("7-Up", "flour type 55"): see `AT_END` in `parseLine.ts` and its tests.
+- A known ingredient becomes a row: the name, the amount, a pencil. An unknown one stays a text field with a red icon, which opens `IngredientEditor`: amount, unit, trash and a filled plus on one line, then the name, preparation and substitutions. The pencil opens the same part, with a check mark. Nothing there counts until it is accepted, but saving the recipe takes in open changes to a known ingredient.
+- A recipe can't be saved while a new line waits with a red icon. Lines that it already had without an ingredient show the icon, but never stop a save. New ingredients are only stored together with the recipe.
+- The recipe page shows the line's text, so `changeLine` in `editLine.ts` changes text and parts together. Accepting or saving without a change keeps a line exactly as it was.
+- A misspelled name is corrected in the line. Another word for a known ingredient stays, and becomes another name of it.
 - Tags are free text with a capital for every word. Several filters narrow the result.
 - The app never adds or changes tags by itself. "Quick" (25 active minutes or less) and "Top Rated" (9 or more) were set once in the user's data and are not rules in the code. "No Meat" is the user's own judgment: don't correct it from the ingredients.
 - Nutrition is optional and always per serving, so it doesn't change with the servings, also for recipes that count batches. An unknown value is left out. 0 means none of it. The app never fills in values. The Week page shows the calories of a meal for all its servings together, lists of recipes those of the whole recipe, and a recipe's page those of the servings chosen there. They show nothing for recipes that count batches (`makes`), because the servings of a batch aren't known. Nothing else is added up.

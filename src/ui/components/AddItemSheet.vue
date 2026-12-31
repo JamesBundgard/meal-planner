@@ -3,9 +3,7 @@ import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from '
 import { listIngredients } from '../../data/ingredients'
 import { addItem, readUsualUnit } from '../../data/shopping'
 import { makeIngredient, type Ingredient } from '../../domain/ingredient'
-import { IngredientIndex, searchIngredients } from '../../domain/ingredientIndex'
-import { cleanName } from '../../domain/names'
-import { readLine } from '../../domain/parseLine'
+import { IngredientIndex, readWanted, searchIngredients } from '../../domain/ingredientIndex'
 import type { Section } from '../../domain/sections'
 import type { Amount } from '../../domain/units'
 import { say } from '../message'
@@ -22,13 +20,8 @@ const emit = defineEmits<{ close: [] }>()
 const ingredients = useLiveQuery(listIngredients)
 const index = computed(() => new IngredientIndex(ingredients.value ?? []))
 const text = ref('')
-/** "2 cups rice" looks for rice, and starts with that amount. A name can begin with a number too, as brands do. */
-const typed = computed((): { name: string; amount?: Amount } => {
-  const [read, second] = readLine(text.value)
-  const isBrand = !read?.amount?.unit && /^\s*\d+\p{L}/u.test(text.value)
-  if (!read?.amount || !read.name || second || isBrand || index.value.find(text.value)) return { name: cleanName(text.value) }
-  return { name: read.name, amount: read.amount }
-})
+/** "2 cups rice" looks for rice, and starts with that amount. */
+const typed = computed(() => readWanted(text.value, index.value))
 const matches = computed(() => searchIngredients(ingredients.value ?? [], typed.value.name))
 const canCreate = computed(() => ingredients.value && /\p{L}/u.test(typed.value.name) && !index.value.find(typed.value.name))
 

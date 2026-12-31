@@ -148,3 +148,52 @@ test('a rating note is added, changed and removed in the form, also without a ra
   expect(page.find('.notes').exists()).toBe(false)
   expect((await getRecipe(id))!.ratingNote).toBeUndefined()
 })
+
+const press = async (label: string) => {
+  await page.findAll('button').find((button) => (button.attributes('aria-label') ?? button.text()).startsWith(label))!.trigger('click')
+  await flushPromises()
+}
+
+test('a new ingredient is only stored with the recipe, and saving waits until it is added', async () => {
+  const router = await open('/recipes/new')
+  await field('Name').setValue('Zorb bowl')
+  await page.find('input.text').setValue('zorb 3 cups')
+  await submit()
+  expect(await listRecipes()).toEqual([])
+  expect(page.find('form [role=alert]').text()).toContain('“zorb” is not in your ingredients yet')
+
+  await press('Not an ingredient yet: zorb')
+  await press('Add zorb to the recipe')
+  expect(await db.ingredients.count()).toBe(1)
+  // Leaving without saving leaves nothing behind.
+  vi.stubGlobal('confirm', () => true)
+  await router.push('/week')
+  vi.unstubAllGlobals()
+  expect(await db.ingredients.count()).toBe(1)
+
+  await router.push('/recipes/new')
+  await vi.waitFor(() => expect(page.find('input.text').exists()).toBe(true))
+  await field('Name').setValue('Zorb bowl')
+  await page.find('input.text').setValue('zorb 3 cups')
+  await page.find('input.text').trigger('change')
+  await press('Not an ingredient yet: zorb')
+  await press('Add zorb to the recipe')
+  await submit()
+  await vi.waitFor(async () => expect(await listRecipes()).toMatchObject([{ ingredients: [{ text: '3 cups zorb', ingredientId: 'zorb', amount: { quantity: 3, unit: 'cup' } }] }]))
+  expect(await db.ingredients.get('zorb')).toMatchObject({ name: 'Zorb' })
+  // The recipe shows the line.
+  await vi.waitFor(() => expect(page.text()).toContain('3 cups zorb'))
+})
+
+test('saving a recipe without a change changes nothing in it', async () => {
+  const lines = ['2-3 cups  rice, rinsed ', '10 ounces (2 cups) rice', 'Rice, to taste', '1 zorb', '1 cup plus 3 teaspoons rice, in turns']
+  await saveRecipe({
+    name: 'Rice', collectionId: 'saved', servings: 4, servingsMax: 6, activeMinutes: 20, rating: 8.5, steps: ['Cook.'], link: '', notes: '', tags: ['Main'],
+    ingredients: lines.map((text) => ({ text, ingredientId: 'rice', amount: { quantity: 1, unit: 'odd thing' }, substitutions: [{ text: '1 zorb', note: 'x' }] })),
+  }, 'rice')
+  const before = JSON.stringify(await getRecipe('rice'))
+  const router = await open('/recipes/rice/edit')
+  await submit()
+  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/recipes/rice'))
+  expect(JSON.parse(JSON.stringify(await getRecipe('rice')))).toEqual(JSON.parse(before))
+})

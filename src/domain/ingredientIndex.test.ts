@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { amountText } from '../ui/formatAmounts'
 import { makeIngredient } from './ingredient'
-import { IngredientIndex, isUnmatched, readEntries, readSubstitution } from './ingredientIndex'
+import { closeIngredients, IngredientIndex, isUnmatched, readEntries, readSubstitution, readWanted } from './ingredientIndex'
 import { readLine } from './parseLine'
 
 const show = (line: string) =>
@@ -34,6 +34,30 @@ test.each([
   ['¾ plus ⅛ teaspoon turmeric paste', ['⅞ teaspoon turmeric paste']],
   ['5 teaspoons grated lemon zest plus 7 tablespoons juice', ['5 teaspoons lemon (grated zest)', '7 tablespoons lemon (juice)']],
   ['5 ounces gouda cheese, grated (1½ cups), plus extra for serving', ['5 ounces = 1½ cups gouda cheese (grated, plus extra for serving)']],
+  // The amount can come last.
+  ['flour 2 cups', ['2 cups flour']],
+  ['flour, 200 g', ['200 grams flour']],
+  ['butter 1/2 cup, melted', ['½ cup butter (melted)']],
+  ['flour, sifted, 200 g', ['200 grams flour (sifted)']],
+  ['garlic 3 cloves', ['3 cloves garlic']],
+  ['eggs x3', ['3 eggs']],
+  ['eggs 2-3', ['3 eggs']],
+  ['3x eggs', ['3 eggs']],
+  // A number there can also mean something else.
+  ['onion, chopped', ['onion (chopped)']],
+  ['onion, cut into 2', ['onion (cut into 2)']],
+  ['lime, juice of 1', ['lime (juice of 1)']],
+  ['flour type 55', ['flour type 55']],
+  ['ground beef 80/20', ['ground beef 80/20']],
+  ['milk 2%', ['milk 2%']],
+  // Names with numbers.
+  ['7-Up', ['7-Up']],
+  ['7up', ['7up']],
+  ['7-Up 2 cans', ['2 cans 7-Up']],
+  ['00 flour', ['00 flour']],
+  ['2 cups 00 flour', ['2 cups 00 flour']],
+  ['15 oz can black beans', ['15 ounces = 1 15-ounce can black beans']],
+  ['2 15-ounce cans lentils, drained', ['30 ounces = 2 15-ounce cans lentils (drained)']],
 ])('reads %s', (line, expected) => {
   expect(show(line)).toEqual(expected)
 })
@@ -48,6 +72,26 @@ test('a typed line finds its ingredient by name or alias, in the singular or plu
   ])
   expect(readEntries('1 yellow onion', index)[0]).toMatchObject({ ingredientId: 'yellow-onions' })
   expect(readEntries('1 pound red potato', index)[0]).toMatchObject({ ingredientId: 'red-potatoes' })
+})
+
+test('a line with its amount last is stored with it first', () => {
+  expect(readEntries('onion 2, chopped', index)).toEqual(readEntries('2 onion, chopped', index))
+  expect(readEntries('salt 1 tsp', index)[0]!.text).toBe('1 tsp salt')
+})
+
+test('a known name wins over reading a number in it', () => {
+  const brands = new IngredientIndex(['7 grain bread', 'Cola 0', 'Egg'].map((name) => makeIngredient(name, new Set())))
+  expect(readEntries('7 grain bread', brands)).toMatchObject([{ text: '7 grain bread', ingredientId: '7-grain-bread' }])
+  expect(readEntries('7 grain bread', brands)[0]!.amount).toBeUndefined()
+  expect(readEntries('3eggs', brands)).toMatchObject([{ text: '3 eggs', ingredientId: 'egg', amount: { quantity: 3 } }])
+  expect(readWanted('rice 2 cups', brands)).toEqual({ name: 'rice', amount: { quantity: 2, unit: 'cup' } })
+  expect(readWanted('7up', brands)).toEqual({ name: '7up' })
+})
+
+test('suggests what people may have meant', () => {
+  expect(closeIngredients(list, 'shalot').map(({ name }) => name)).toEqual(['Shallot'])
+  expect(closeIngredients(list, 'potato').map(({ name }) => name)).toEqual(['Red potatoes'])
+  expect(closeIngredients(list, 'zorb')).toEqual([])
 })
 
 test('only lines about something to buy are unmatched', () => {

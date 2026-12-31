@@ -1,7 +1,9 @@
 import { plural, singular } from '../domain/plural'
-import { toAmount } from '../domain/chosenAmount'
+import { toAmount, toChosen } from '../domain/chosenAmount'
+import { mainAmount } from '../domain/editLine'
+import type { RecipeIngredient } from '../domain/ingredient'
 import { EXTRA, TIMES, toBuy, type Measured, type Total } from '../domain/totals'
-import { formatNumber, measureOf, toFraction, type Amount } from '../domain/units'
+import { formatNumber, measureOf, parseAmount, toFraction, type Amount } from '../domain/units'
 
 /** An amount in words, such as "1½ cups". */
 export const amountText = ({ quantity, unit }: Amount): string =>
@@ -21,6 +23,15 @@ export function nameFor({ name, amounts }: { name: string; amounts: Total[] }): 
   if (!amounts.some((amount) => amount.unit === '')) return name
   const single = amounts.every((amount) => amount.unit === '' && toBuy(amount) <= 1) && amounts.length === 1
   return single ? singular(name) : plural(name)
+}
+
+/** The amount of a recipe's line for a list, such as "2 (15-ounce) cans" or "2–3". Empty for "salt". */
+export function lineAmount({ text, ...entry }: RecipeIngredient): string {
+  const amount = mainAmount(entry)
+  if (!amount) return /^(?:a )?pinch\b/i.test(text) ? 'pinch' : ''
+  const shown = formatAmounts([toChosen(amount)]).replace(/^(\S+) (\d\S*[ -]\S+) /, '$1 ($2) ')
+  const read = parseAmount(text)
+  return read?.maxAmount === amount.quantity ? `${formatNumber(read.amount)}–${shown}` : shown
 }
 
 /** With `exact`, an amount is not rounded up to what can be bought. */

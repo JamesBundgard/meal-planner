@@ -74,7 +74,8 @@ const FRACTIONS: Record<string, number> = {
 const GLYPHS = Object.keys(FRACTIONS).join('')
 /** Matches a number as people type it, such as "2", "0,5", "1/2", "1½" or "1 1/2". */
 export const NUMBER = `\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+\\s*[${GLYPHS}]|[${GLYPHS}]|\\d+(?:[.,]\\d+)?`
-const START = new RegExp(`^(${NUMBER})(?:\\s*(?:-|–|to\\s)\\s*(${NUMBER}))?(?![\\d/-])\\s*(.*)$`, 'i')
+/** "00 flour" is a name. */
+const START = new RegExp(`^(?!0\\d)(${NUMBER})(?:\\s*(?:-|–|to\\s)\\s*(${NUMBER}))?(?![\\d/-])\\s*(.*)$`, 'i')
 
 export function toNumber(text: string): number {
   const glyph = text.at(-1) ?? ''
@@ -111,6 +112,8 @@ export function parseAmount(input: string): ParsedAmount | undefined {
   if (!Number.isFinite(amount) || (maxAmount !== undefined && !Number.isFinite(maxAmount))) return undefined
   const [, word = '', rest = ''] = /^([a-z]+)(?:\.?\s+(?:of\s+)?(.*)|\.?)$/i.exec(afterNumber) ?? []
   const unit = unitNamed(word)
+  // Brands begin like this, such as "7up".
+  if (!unit && /^\d+\p{L}/u.test(input.trim())) return undefined
   return { amount, maxAmount, afterNumber, ...(unit ? { unit, word, rest } : { rest: afterNumber }) }
 }
 

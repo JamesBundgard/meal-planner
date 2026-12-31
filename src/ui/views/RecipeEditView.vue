@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, reactive, ref, shallowRef, toRaw, useTemplateRe
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { ask } from '../ask'
 import { SAVED } from '../../domain/collection'
+import AppIcon from '../components/AppIcon.vue'
 import CollectionSelect from '../components/CollectionSelect.vue'
 import IngredientRows from '../components/IngredientRows.vue'
 import NutritionFields from '../components/NutritionFields.vue'
@@ -92,8 +93,8 @@ async function save() {
   const link = normalizeLink(form.link)
   linkError.value = link === null
   if (link === null) return
-  rows.value?.finish()
   tagInput.value?.finish()
+  if (rows.value && !rows.value.finish()) return
   await run(async () => {
     const { tags, ingredients, created, aliases } = JSON.parse(JSON.stringify(toRaw(form))) as typeof form
     const id = await saveRecipe(
@@ -134,16 +135,16 @@ async function save() {
       <CollectionSelect v-model="form.collectionId" />
     </label>
     <div class="fields">
-      <label>
-        {{ makes ? 'Batches' : 'Servings' }}
+      <label :title="makes ? 'Batches' : 'Servings'">
+        <AppIcon name="people" /><span class="spoken">{{ makes ? 'Batches' : 'Servings' }}</span>
         <input v-model.number="form.servings" class="field" type="number" inputmode="numeric" min="1" max="99" step="1" required />
       </label>
-      <label>
-        Active minutes
+      <label title="Active minutes">
+        <AppIcon name="time" /><span class="spoken">Active minutes</span>
         <input v-model.number="form.activeMinutes" class="field" type="number" inputmode="numeric" min="1" max="999" step="1" />
       </label>
-      <label>
-        Rating of 10
+      <label title="Rating of 10">
+        <AppIcon name="rating" /><span class="spoken">Rating of 10</span>
         <input v-model.number="form.rating" class="field" type="number" inputmode="decimal" min="0" max="10" step="0.5" />
       </label>
     </div>
@@ -174,3 +175,8 @@ async function save() {
   <p v-else-if="loadError" class="error" role="alert">{{ loadError }}</p>
   <p v-else-if="status === 'missing'" class="empty">This recipe no longer exists.</p>
 </template>
+
+<style scoped>
+.fields label { position: relative; flex-direction: row; align-items: center; min-width: 0; color: var(--muted); }
+.fields .field { flex: 1; width: 0; padding: 0 0.25rem 0 0.625rem; }
+</style>
