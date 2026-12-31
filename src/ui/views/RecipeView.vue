@@ -10,6 +10,7 @@ import { exportRecipe } from '../../data/exportLibrary'
 import { deleteRecipe, getRecipe } from '../../data/recipes'
 import { NUTRIENTS } from '../../domain/nutrition'
 import { scaleIngredient } from '../../domain/scaleLine'
+import { goBack, returnTo } from '../navigation'
 import { useAction } from '../useAction'
 import { useLiveQuery } from '../useLiveQuery'
 
@@ -55,12 +56,12 @@ const { error, run } = useAction('This could not be deleted. Try again.')
 async function remove() {
   if (!recipe.value || !(await ask(`Delete “${recipe.value.name}”?`, 'Delete'))) return
   await deleteRecipe(props.id)
-  router.replace('/recipes')
+  returnTo(router, '/recipes')
 }
 </script>
 
 <template>
-  <button type="button" class="back" @click="router.options.history.state.back ? router.back() : router.push('/recipes')">‹ Back</button>
+  <button type="button" class="back" @click="goBack(router, '/recipes')">‹ Back</button>
   <template v-if="recipe">
     <h1>{{ recipe.name }}</h1>
     <RecipePicture class="picture" :recipe-id="id" />

@@ -1,6 +1,6 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { expect, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
+import { createMemoryHistory, type RouterHistory } from 'vue-router'
 import App from './App.vue'
 import { createAppRouter } from './router'
 
@@ -15,8 +15,32 @@ export interface Screen {
   expectDay: (day: number, meals: string[]) => Promise<void>
 }
 
+/** A history in memory that knows the page before, as the browser's own does. */
+export function createTestHistory(): RouterHistory {
+  const history = createMemoryHistory()
+  const pages = ['']
+  let at = 0
+  return {
+    ...history,
+    get location() { return history.location },
+    get state() { return { back: pages[at - 1] || null } },
+    push(to, data) {
+      pages.splice(++at, Infinity, to)
+      history.push(to, data)
+    },
+    replace(to, data) {
+      pages[at] = to
+      history.replace(to, data)
+    },
+    go(delta, triggerListeners) {
+      at = Math.min(Math.max(at + delta, 0), pages.length - 1)
+      history.go(delta, triggerListeners)
+    },
+  }
+}
+
 export async function openApp(path: string): Promise<Screen> {
-  const router = createAppRouter(createMemoryHistory())
+  const router = createAppRouter(createTestHistory())
   await router.push(path)
   const page = mount(App, { props: { status: () => null }, global: { plugins: [router] }, attachTo: document.body })
   return {

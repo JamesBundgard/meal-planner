@@ -14,6 +14,7 @@ import type { Ingredient, RecipeIngredient } from '../../domain/ingredient'
 import { cleanNutrition, NUTRIENTS, type NutrientId, type Nutrition } from '../../domain/nutrition'
 import { normalizeLink, toSteps, type Recipe } from '../../domain/recipe'
 import { tagsIn } from '../../domain/tags'
+import { returnTo } from '../navigation'
 import { useAction } from '../useAction'
 
 const props = defineProps<{ id?: string }>()
@@ -85,13 +86,6 @@ async function load() {
 
 onBeforeRouteLeave(() => JSON.stringify(form) === saved || ask('Leave without saving this recipe?', 'Leave'))
 
-/** Goes back when that leads to this page, so that the form does not stay in the history. */
-function leaveTo(path: string) {
-  const previous = router.options.history.state.back
-  if (typeof previous === 'string' && previous.split('?')[0] === path) router.back()
-  else router.replace(path)
-}
-
 async function save() {
   const link = normalizeLink(form.link)
   linkError.value = link === null
@@ -120,13 +114,13 @@ async function save() {
       { created, aliases },
     )
     saved = JSON.stringify(form)
-    leaveTo(`/recipes/${id}`)
+    returnTo(router, `/recipes/${id}`)
   })
 }
 </script>
 
 <template>
-  <button type="button" class="back" @click="leaveTo(id ? `/recipes/${id}` : '/recipes')">‹ Cancel</button>
+  <button type="button" class="back" @click="returnTo(router, id ? `/recipes/${id}` : '/recipes')">‹ Cancel</button>
   <h1>{{ id ? 'Edit recipe' : 'New recipe' }}</h1>
   <form v-if="status === 'ready'" class="stack" @submit.prevent="save">
     <label>

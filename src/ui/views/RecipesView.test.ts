@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import 'fake-indexeddb/auto'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { db } from '../../data/db'
 import { putMeal } from '../../data/meals'
@@ -100,4 +101,41 @@ test('nutrition goes into an export and comes back, and stays the same for other
   await screen.press('More servings')
   await vi.waitFor(() => expect(screen.page.get('output').text()).toBe('2 batches'))
   expect(values()).toEqual(['12 kcal', '0 g'])
+})
+
+const rows = () => screen.page.findAll('main ul:not([aria-label]) .row > span:not(.thumb)').map((name) => name.element.firstChild?.textContent)
+const search = () => screen.page.get<HTMLInputElement>('input[type=search]')
+
+test('going back from a recipe keeps the search, the tags and the collection', async () => {
+  await db.collections.put({ id: 'book', name: 'My Book' })
+  await saveRecipe({ ...recipe('Bean soup', '1 cup rice'), collectionId: 'book', tags: ['Main', 'Quick'] }, 'bean')
+  await saveRecipe({ ...recipe('Leek soup', '1 cup rice'), collectionId: 'book', tags: ['Main'] }, 'leek')
+  await saveRecipe({ ...recipe('Pea soup', '1 cup rice'), tags: ['Main', 'Quick'] }, 'pea')
+  screen = await openApp('/recipes')
+  await vi.waitFor(() => expect(rows()).toHaveLength(4))
+  await search().setValue('soup')
+  await screen.press('Quick')
+  await screen.page.get('main select').setValue('book')
+  await vi.waitFor(() => expect(rows()).toEqual(['Bean soup']))
+  // The address follows right after the list. No finger is that fast, but a test is.
+  await flushPromises()
+  await screen.press('Bean soup')
+  await expectPage('Ingredients')
+  await screen.press('Back')
+  await vi.waitFor(() => expect(rows()).toEqual(['Bean soup']))
+  expect(search().element.value).toBe('soup')
+  expect(screen.page.get('[aria-pressed=true]').text()).toBe('Quick')
+  expect(screen.page.get<HTMLSelectElement>('main select').element.value).toBe('book')
+
+  // The tab opens the whole list again.
+  await screen.press('Recipes')
+  await vi.waitFor(() => expect(rows()).toHaveLength(4))
+  expect(search().element.value).toBe('')
+
+  // A search does not hide the recipes of a collection that is opened from its own page.
+  await search().setValue('pea')
+  await screen.press('Collections')
+  await screen.press('My Book')
+  await screen.press('Search these recipes')
+  await vi.waitFor(() => expect(rows()).toEqual(['Bean soup', 'Leek soup']))
 })

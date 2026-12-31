@@ -1,4 +1,5 @@
 import { createRouter, type RouterHistory } from 'vue-router'
+import { scrollBehavior } from './scroll'
 import CollectionsView from './views/CollectionsView.vue'
 import CollectionView from './views/CollectionView.vue'
 import IngredientsView from './views/IngredientsView.vue'
@@ -12,6 +13,7 @@ import WeekView from './views/WeekView.vue'
 
 export const createAppRouter = (history: RouterHistory) => createRouter({
   history,
+  scrollBehavior,
   routes: [
     { path: '/', redirect: '/week' },
     { path: '/week', component: WeekView },
