@@ -9,8 +9,8 @@ import { formatAmounts } from '../ui/formatAmounts'
 import { db } from './db'
 import { listMeals, moveMeal, putMeal, removeMeal, setMealServings } from './meals'
 import { deleteRecipe, saveRecipe } from './recipes'
-import { addTyped, clearChecked, listTyped, listWeeks, readDetails, restoreRemoved, setBought, setSection, setStaple, takeOff } from './shopping'
-import { reset } from './testing'
+import { clearChecked, listTyped, listWeeks, readDetails, restoreRemoved, setBought, setSection, setStaple, takeOff } from './shopping'
+import { addText, reset } from './testing'
 
 const WEEK = '2026-12-28'
 const TUESDAY = '2026-12-29'
@@ -72,7 +72,7 @@ test('reading the list writes nothing', async () => {
 })
 
 test('the list leaves out what is no longer needed and leaves typed items and other weeks alone', async () => {
-  await addTyped('Onions')
+  await addText('Onions')
   await plan('2027-01-04', 'Tacos')
   await drop(TUESDAY)
   expect(await amounts()).toEqual({ 'yellow-onions': '2', 'ground-beef': '1 lb', salt: 'staple' })
@@ -152,7 +152,7 @@ test('remembers where an item is in the store, for later lists and typed items t
   expect(await find('yellow-onions')).toMatchObject({ section: 'produce' })
   await setSection(toKey('yellow-onions'), 'frozen')
   await plan('2027-01-04', 'Tacos')
-  await addTyped('2 onions')
+  await addText('2 onions')
   expect(await find('yellow-onions')).toMatchObject({ section: 'frozen' })
   expect((await items('2027-01-04')).find(({ key }) => short(key) === 'yellow-onions')).toMatchObject({ section: 'frozen' })
   expect(await listTyped()).toMatchObject([{ text: '2 onions', section: 'frozen' }])
@@ -167,7 +167,7 @@ test('lines without an ingredient are on the list as typed', async () => {
   expect(await find('typed:2 zorbs, chopped')).toMatchObject({ name: '2 zorbs, chopped', section: 'other', amounts: [{ amount: 2, unit: 'times' }] })
   expect(Object.keys(await amounts()).filter((key) => key.startsWith('typed:'))).toEqual(['typed:2 zorbs, chopped', 'typed:zorb leaves'])
   await setSection(toKey('typed:2 zorbs, chopped'), 'produce')
-  await addTyped('1 zorb')
+  await addText('1 zorb')
   expect(await listTyped()).toMatchObject([{ section: 'produce' }])
 })
 
@@ -241,7 +241,7 @@ test('every week from this one on has its own list and its own ticks', async () 
 })
 
 test('changes made at the same time all count', async () => {
-  await Promise.all([serve(12), tick('salt'), plan('2026-12-30', 'Tacos'), addTyped('Milk'), drop(TUESDAY)])
+  await Promise.all([serve(12), tick('salt'), plan('2026-12-30', 'Tacos'), addText('Milk'), drop(TUESDAY)])
   expect(await amounts()).toEqual({ 'yellow-onions': '7', 'ground-beef': '3½ lb', 'corn-tortillas': '12', salt: 'staple' })
   expect(await find('salt')).toMatchObject({ isChecked: true })
 })

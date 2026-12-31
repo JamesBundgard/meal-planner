@@ -6,6 +6,7 @@ import { cleanTags } from '../domain/tags'
 import { UserError } from '../domain/userError'
 import { db } from './db'
 import { applyChanges, type ListChanges } from './ingredients'
+import { changePlanned } from './weeks'
 
 export type RecipeDraft = Omit<Recipe, 'id'>
 
@@ -26,7 +27,7 @@ export const getPicture = async (recipeId: string): Promise<string | undefined> 
 export async function saveRecipe(draft: RecipeDraft, id: string = crypto.randomUUID(), changes?: ListChanges): Promise<string> {
   const problem = findProblem(draft)
   if (problem) throw new UserError(problem)
-  await db.transaction('rw', db.recipes, db.ingredients, async () => {
+  await changePlanned(async () => {
     if (changes) await applyChanges(changes, draft)
     await db.recipes.put({ ...draft, name: draft.name.trim(), tags: cleanTags(draft.tags), nutrition: cleanNutrition(draft.nutrition), link: normalizeLink(draft.link)!, id })
   })
@@ -35,7 +36,7 @@ export async function saveRecipe(draft: RecipeDraft, id: string = crypto.randomU
 
 /** Deletes a recipe. Its meals stay, under the name that it had last. */
 export async function deleteRecipe(id: string): Promise<void> {
-  await db.transaction('rw', db.recipes, db.recipeImages, db.meals, db.plans, async () => {
+  await changePlanned(async () => {
     const recipe = await db.recipes.get(id)
     if (recipe) {
       const isOf = (meal: PlanContent) => meal.kind === 'recipe' && meal.recipeId === id
@@ -47,5 +48,5 @@ export async function deleteRecipe(id: string): Promise<void> {
     }
     await db.recipes.delete(id)
     await db.recipeImages.delete(id)
-  })
+  }, [db.recipeImages, db.plans])
 }

@@ -34,6 +34,7 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 - What folds has a `FoldButton` above it.
 - A tap on a meal opens its recipe. ⋮ opens what can be changed about the meal, with a small map of the week to move it.
 - The dice in the sheet for choosing a meal plans a random recipe out of those that the search and the filters leave. The message about it has a dice too, which swaps that same meal for another one out of the same search (`randomMeal.ts`). It never touches a meal that was removed or changed since, and goes away with the message.
+- An icon that is on or off has `aria-pressed` and gets a filled background when it is on, like the house for a staple. A bookmark only means saving.
 - What was just done is said with `say`, for a moment. It isn't a question and needs no tap, but it can offer one action.
 
 ## Decisions about the app
@@ -47,10 +48,13 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 
 **Shopping list**
 - It follows the meals by itself and adds up over recipes. Each week has its own list. Past weeks are not shown.
-- A row has an arrow, the name, the amount and, on the right, the checkbox. The arrow opens the recipes that use the item, their substitutions and the amount in other units.
+- A row has an arrow, the name, the amount and, on the right, the checkbox. The arrow opens, on one line also at 360 px: minus, the amount, plus, the unit, the house for a staple and the trash. Below are the store section, on one line, and then the recipes that use the item, their substitutions and the amount in other units. Amounts that don't add up, such as "2 cups + 1 lb", each have a line, and an emptied one goes.
+- A changed amount is a choice for that week (`OwnAmount`) and never changes a recipe or a meal. As soon as the week's meals need something else, all changed amounts of the week go, and the list says what the meals need again. A move within the week, a typed meal or a new note in a recipe changes nothing that is needed, so the amounts stay then.
+- The plus beside the progress opens "Add item": search the ingredients, or create one that isn't there. It becomes a real ingredient. Items added by hand join the first week, have a small hand in their row, and stay whatever happens to the plan. One for an ingredient that is also planned stays a row of its own, and a staple added by hand stays in its section, because someone wants to buy it.
+- An item with its details open doesn't move. A new section or staple choice shows its place once the row closes.
 - A ticked item moves to "In the cart", folded away below its list. It waits a moment first, so that rows don't move under a finger that ticks several (`src/ui/cart.ts`). Each list has its own cart, with a trash icon that takes what is in it off the list.
-- The progress, such as "7 / 30", counts all items of a list, also typed ones and staples.
-- Staples are listed apart and without an amount. By default those are salt, pepper and oil of no particular kind. Olive oil and other named oils are not staples.
+- The progress, such as "7 / 30", counts all items of a list, also those added by hand and staples.
+- Staples are listed apart and without an amount, unless someone chose one. By default those are salt, pepper and oil of no particular kind. Olive oil and other named oils are not staples.
 - A tick means "I bought this much". It goes when more is needed, and comes back when that change is undone. The same is true of items that were taken off.
 - Packages count by their total size: two 15-ounce cans are 30 ounces.
 - Water is never listed. A pinch adds nothing to an amount. An item that a recipe only uses a pinch of is listed without an amount.
@@ -86,13 +90,15 @@ ESLint checks this. The one exception is `useLiveQuery.ts`, which uses Dexie to 
 Where the truth is:
 
 - **Types** come from the Valibot schemas that also check an import: `v.InferOutput<typeof RecipeSchema>`. Change the schema, not a copy of the type. `LibrarySchema` in `libraryFile.ts` is the whole file format.
-- **The shopping list** is not stored. `shoppingList.ts` works it out from meals, recipes and decisions: `Purchase` (bought or taken off), `TypedItem` and `ItemChoice`. Don't store results, or they go out of date.
+- **The shopping list** is not stored. `shoppingList.ts` works it out from meals, recipes and decisions: `Purchase` (bought or taken off), `OwnAmount` (changed by hand), `TypedItem` (added by hand) and `ItemChoice`. Don't store results, or they go out of date.
+- **Changes to meals and recipes** go through `changePlanned` in `src/data/weeks.ts`. It compares what the weeks need before and after, in the same transaction, and drops the changed amounts. A write that goes around it leaves wrong amounts on the list.
 - **What an import writes** is decided by `planImport`, without a database. `importLibrary` only reads what is stored and writes the outcome, in one transaction.
 - **Units** are one table in `units.ts`. `parseAmount` reads amounts, and `ui/formatAmounts.ts` writes them.
 - **Keys of shopping items** are the union `ItemKey`. Only `keyText` turns one into text.
 
 ## Choices that look odd
 
+- `TypedItem.text` holds the ingredient's name. Items from before they had an ingredient are only text, such as "2 onions", and `readTyped` reads the amount from it. Library files and browsers still have those.
 - A plan's meal can leave out its servings. It then follows the recipe, also after the recipe changes. A week's meal always has them.
 - A meal of a recipe also stores the recipe's name. It is only for when the recipe is deleted. Until then the present name is shown.
 - `RecipeIngredient.shop` is read from the line and stored, so the list doesn't read text each time. Pass new or changed lines through `withShop`.

@@ -1,25 +1,20 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { setSection } from '../../data/shopping'
-import type { ItemKey } from '../../domain/itemKey'
 import { SECTIONS, type Section } from '../../domain/sections'
-import { act } from '../useAction'
 
-const props = defineProps<{ itemKey: ItemKey; section: Section }>()
-
-const chosen = ref(props.section)
-watch(() => props.section, (section) => (chosen.value = section))
+/** The store section of an item, on one line. */
+const section = defineModel<Section>({ required: true })
 </script>
 
 <template>
-  <!-- A button moves the item, because arrow keys in a closed list change it at every press. -->
-  <form class="move" @submit.prevent="act(() => setSection(itemKey, chosen))">
-    <label>
-      Store section
-      <select v-model="chosen" class="field">
-        <option v-for="{ id, title } in SECTIONS" :key="id" :value="id">{{ title }}</option>
-      </select>
-    </label>
-    <button v-if="chosen !== section">Move</button>
-  </form>
+  <label class="section">
+    Store section
+    <select v-model="section">
+      <option v-for="{ id, title } in SECTIONS" :key="id" :value="id">{{ title }}</option>
+    </select>
+  </label>
 </template>
+
+<style scoped>
+.section { display: flex; align-items: center; gap: 0.75rem; min-height: 0; margin-top: 0.5rem; padding: 0; color: var(--muted); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+select { flex: 1; min-width: 0; height: 2.75rem; padding: 0 0.375rem; border: 1px solid var(--field-line); border-radius: 0.625rem; background: var(--surface); color: var(--text); font-size: 1rem; font-weight: 400; }
+</style>

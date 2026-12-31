@@ -1,10 +1,20 @@
 import { plural, singular } from '../domain/plural'
-import { EXTRA, isDivisible, TIMES, toBuy, type Measured, type Total } from '../domain/totals'
-import { formatNumber, measureOf, pickVolume, toFraction, type Amount } from '../domain/units'
+import { toAmount } from '../domain/chosenAmount'
+import { EXTRA, TIMES, toBuy, type Measured, type Total } from '../domain/totals'
+import { formatNumber, measureOf, toFraction, type Amount } from '../domain/units'
 
 /** An amount in words, such as "1½ cups". */
 export const amountText = ({ quantity, unit }: Amount): string =>
   [formatNumber(quantity), unit && (quantity > 1 ? plural(unit) : unit)].filter(Boolean).join(' ')
+
+/** A number that someone may have typed, so it keeps its decimals. */
+export function formatQuantity(value: number): string {
+  const text = formatNumber(value)
+  return /^[\d.]+$/.test(text) ? String(Number(value.toFixed(2))) : text
+}
+
+/** A unit as a list shows it, such as "tbsp". Units for counting have no short form. */
+export const shortUnit = (unit: string): string => (unit === 'fluid ounce' ? 'fl oz' : (measureOf(unit)?.short ?? unit))
 
 /** The item's name in the singular or plural that suits how many are needed. */
 export function nameFor({ name, amounts }: { name: string; amounts: Total[] }): string {
@@ -15,21 +25,15 @@ export function nameFor({ name, amounts }: { name: string; amounts: Total[] }): 
 
 /** With `exact`, an amount is not rounded up to what can be bought. */
 function formatAmount(amount: Total, exact = false): string {
-  const { unit, size } = amount
-  const value = !exact ? toBuy(amount) : isDivisible(unit) ? amount.amount : toFraction(amount.amount)
+  const { unit, size, shownIn } = amount
   if (unit === EXTRA) return 'extra'
+  const { quantity: value, unit: name = '' } = toAmount(amount, exact)
   if (unit === TIMES) return `× ${formatNumber(value)}`
-  if (unit === 'tsp') {
-    const picked = pickVolume(value, exact)
-    return `${formatNumber(picked.value)} ${measureOf(picked.unit)!.short}${picked.unit === 'cup' && picked.value > 1.001 ? 's' : ''}`
-  }
-  // Labels of cans give ounces, also above a pound.
-  const isCanned = amount.equivalents?.some((other) => other.unit === 'can')
-  if (unit === 'oz') return value < 15.99 || isCanned ? `${formatNumber(value)} oz` : `${formatNumber(value / 16)} lb`
-  if (unit === 'g') return value < 1000 ? `${formatNumber(value)} g` : `${formatNumber(value / 1000)} kg`
-  if (unit === 'ml') return value < 1000 ? `${formatNumber(value)} ml` : `${formatNumber(value / 1000)} l`
+  const number = shownIn === undefined ? formatNumber(value) : formatQuantity(value)
+  if (measureOf(name)) return `${number} ${shortUnit(name)}${name === 'cup' && value > 1.001 ? 's' : ''}`
+  if (shownIn !== undefined) return [number, name && (value > 1 ? plural(name) : name)].filter(Boolean).join(' ')
   const sizeText = size && (/\d|[¼½¾⅓⅔⅛⅜⅝⅞]/.test(size) ? `(${size})` : size)
-  return [formatNumber(value), sizeText, unit && (value > 1 ? plural(unit) : unit)].filter(Boolean).join(' ')
+  return [number, sizeText, unit && (value > 1 ? plural(unit) : unit)].filter(Boolean).join(' ')
 }
 
 /** Amounts as text, such as "1 lb + 2 large". Empty when no amount is known. With `exact`, nothing is rounded up. */

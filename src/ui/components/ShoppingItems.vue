@@ -1,32 +1,42 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { setBought, type ListedItem, type ListedTyped } from '../../data/shopping'
-import { keyText } from '../../domain/itemKey'
-import { formatAmounts, nameFor } from '../formatAmounts'
+import { checkTyped, setBought, setSection, type ListedItem, type ListedTyped } from '../../data/shopping'
+import { convertAmounts, formatAmounts, nameFor } from '../formatAmounts'
+import { idOf, isTicked } from '../shoppingItems'
 import { act } from '../useAction'
+import EquivalentAmounts from './EquivalentAmounts.vue'
+import ItemControls from './ItemControls.vue'
 import PlannedDetails from './PlannedDetails.vue'
+import SectionChoice from './SectionChoice.vue'
 import ShoppingRow from './ShoppingRow.vue'
-import TypedItem from './TypedItem.vue'
 
 const props = defineProps<{ items: (ListedItem | ListedTyped)[] }>()
+/** Says that the details of an item were opened or closed. */
+const emit = defineEmits<{ open: [id: string, isOpen: boolean] }>()
 
 const rows = computed(() =>
   props.items.map((item) => {
-    if ('text' in item) return { id: item.id, typed: item, title: item.text, order: item.key.kind === 'ingredient' ? item.key.id : item.text }
     const name = nameFor(item)
-    const title = name.charAt(0).toUpperCase() + name.slice(1)
-    return { id: `${item.week} ${keyText(item.key)}`, item, title, amount: item.isStaple ? '' : formatAmounts(item.amounts), order: name }
-  }).sort((a, b) => a.order.localeCompare(b.order, undefined, { sensitivity: 'base' })),
+    // The amount of a staple only matters when someone chose it.
+    const isOpenAmount = 'week' in item && item.isStaple && !item.planned
+    return { id: idOf(item), item, title: name.charAt(0).toUpperCase() + name.slice(1), amount: isOpenAmount ? '' : formatAmounts(item.amounts) }
+  }).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })),
 )
+
+const toggle = (item: ListedItem | ListedTyped) =>
+  act(() => ('week' in item ? setBought(item.week, item.key, !item.isChecked) : checkTyped(item.id, !item.checked)))
 </script>
 
 <template>
   <ul>
-    <template v-for="{ id, item, typed, title, amount } in rows" :key="id">
-      <TypedItem v-if="typed" :item="typed" />
-      <ShoppingRow v-else :id="id" :title="title" :amount="amount" :checked="item.isChecked" :toggle="() => act(() => setBought(item.week, item.key, !item.isChecked))">
-        <PlannedDetails :item="item" />
-      </ShoppingRow>
-    </template>
+    <ShoppingRow
+      v-for="{ id, item, title, amount } in rows" :id="id" :key="id" :title="title" :amount="amount" :by-hand="!('week' in item)"
+      :checked="isTicked(item)" :toggle="() => toggle(item)" @open="(isOpen) => emit('open', id, isOpen)"
+    >
+      <ItemControls :item="item" :name="title" />
+      <SectionChoice :model-value="item.section" @update:model-value="(section) => act(() => setSection(item.key, section))" />
+      <PlannedDetails v-if="'week' in item" :item="item" />
+      <dl v-else><EquivalentAmounts :equivalents="convertAmounts(item.amounts)" /></dl>
+    </ShoppingRow>
   </ul>
 </template>

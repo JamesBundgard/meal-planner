@@ -4,7 +4,8 @@ import { cleanName } from '../domain/names'
 import { replacedBy, toPlanMeals, usePlan, type Plan } from '../domain/plan'
 import { UserError } from '../domain/userError'
 import { db } from './db'
-import { readWeek, withPresentNames, writeMeals } from './meals'
+import { withPresentNames, writeMeals } from './meals'
+import { changePlanned, readWeek } from './weeks'
 
 export async function getPlan(id: string): Promise<Plan | null> {
   return (await db.plans.get(id)) ?? null
@@ -15,7 +16,7 @@ export const mealsReplacedBy = async (plan: Plan, start: string): Promise<Meal[]
 
 /** Fills a week from a plan. */
 export async function applyPlan(plan: Plan, start: string): Promise<void> {
-  await db.transaction('rw', db.meals, db.recipes, async () => {
+  await changePlanned(async () => {
     const recipes = new Map((await db.recipes.toArray()).map((recipe) => [recipe.id, recipe]))
     await writeMeals(usePlan(plan, await readWeek(start), start, recipes))
   })

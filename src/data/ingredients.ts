@@ -6,7 +6,8 @@ import { ingredientIds, withIngredientIds, type Recipe } from '../domain/recipe'
 import { joinPurchases } from '../domain/shoppingList'
 import { UserError } from '../domain/userError'
 import { db } from './db'
-import { readNeedsOf, toStored } from './purchases'
+import { toStored } from './purchases'
+import { readNeedsOf } from './weeks'
 
 export const readIndex = async (): Promise<IngredientIndex> => new IngredientIndex(await db.ingredients.toArray())
 
@@ -67,10 +68,13 @@ export async function saveIngredient(changed: Ingredient): Promise<void> {
 /** Makes one ingredient a part of another, which keeps its name, section and staple choice. */
 export async function mergeIngredient(fromId: string, intoId: string): Promise<void> {
   if (fromId === intoId) return
-  await db.transaction('rw', db.ingredients, db.recipes, db.meals, db.purchases, async () => {
+  await db.transaction('rw', [db.ingredients, db.recipes, db.meals, db.purchases, db.ownAmounts, db.typedItems], async () => {
     const [from, into] = await db.ingredients.bulkGet([fromId, intoId])
     if (!from || !into) throw new UserError('One of the two no longer exists.')
     await joinBought(fromId, intoId)
+    // Someone chose these for one of the two, and now they are one.
+    await db.ownAmounts.filter(({ key }) => key.kind === 'ingredient' && [fromId, intoId].includes(key.id)).delete()
+    await db.typedItems.filter(({ ingredientId }) => ingredientId === fromId).modify({ ingredientId: intoId })
     await db.ingredients.delete(fromId)
     const names = new Map([...into.aliases, from.name, ...from.aliases].map((alias) => [ingredientKey(alias), alias]))
     names.delete(ingredientKey(into.name))

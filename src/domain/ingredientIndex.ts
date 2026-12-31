@@ -57,3 +57,28 @@ export const nameIn = (line: string): string => readLine(line)[0]?.name ?? ''
 
 /** Whether a line should have an ingredient but has none. */
 export const isUnmatched = ({ text, ingredientId }: RecipeIngredient): boolean => !ingredientId && !isWater(nameIn(text))
+
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/\s+/g, ' ')
+
+/** How well a name fits what someone types, 0 being best. Infinity when it doesn't. */
+function rank(name: string, search: string): number {
+  const own = plain(name)
+  if (ingredientKey(name) === ingredientKey(search)) return 0
+  // "onions" also finds "Yellow onion".
+  const [text, one] = [plain(search), ingredientKey(search)]
+  if (own.startsWith(text)) return 1
+  if (` ${own}`.includes(` ${text}`)) return 2
+  const has = (word: string) => own.includes(word)
+  if (text.split(' ').every(has) || (one.length > 2 && one.split(' ').every(has))) return 3
+  return Infinity
+}
+
+/** The ingredients that fit what someone types, by name or another name, the best ones first. */
+export function searchIngredients(ingredients: Ingredient[], search: string): Ingredient[] {
+  if (!search.trim()) return []
+  return ingredients
+    .map((ingredient) => ({ ingredient, place: Math.min(rank(ingredient.name, search), ...ingredient.aliases.map((alias) => rank(alias, search) + 0.5)) }))
+    .filter(({ place }) => place < Infinity)
+    .sort((a, b) => a.place - b.place || a.ingredient.name.localeCompare(b.ingredient.name))
+    .map(({ ingredient }) => ingredient)
+}

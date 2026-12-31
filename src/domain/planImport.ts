@@ -6,7 +6,7 @@ import { nameKey } from './names'
 import type { Plan } from './plan'
 import { ingredientIds, type Recipe } from './recipe'
 import { ImportDraft, matchCollections, matchIngredients, type Conflicts, type Decision, type LibraryResult } from './recipeImport'
-import type { ItemChoice, TypedItem, WeekPurchase } from './shoppingList'
+import type { ItemChoice, TypedItem, WeekOwnAmount, WeekPurchase } from './shoppingList'
 import { cleanTags, tagsIn } from './tags'
 import { addChoices, findNewItems, matchWeeks, placeWeeks, toKitchen, toWeeks, type OwnIds, type WeekConflict, type WeekDecision } from './weekImport'
 
@@ -18,6 +18,7 @@ export interface Stored {
   plans: Plan[]
   meals: Meal[]
   purchases: WeekPurchase[]
+  ownAmounts: WeekOwnAmount[]
   typedItems: TypedItem[]
   choices: ItemChoice[]
   /** By recipe id. Only those of picturesToCompare have to be there, because pictures are large. */
@@ -101,7 +102,7 @@ export function planImport(file: Library, stored: Stored, { decision, weekDecisi
     recipe: (id) => draft.findOwn(id) ?? { id: inFile.has(id) ? `new:${id}` : id },
     ingredient: (id) => ownIngredients.get(id) ?? id,
   }
-  const matches = matchWeeks(file, { weeks: toWeeks(stored.meals, stored.purchases), kitchen: toKitchen(stored) }, own)
+  const matches = matchWeeks(file, { weeks: toWeeks(stored.meals, stored.purchases, stored.ownAmounts), kitchen: toKitchen(stored) }, own)
   if (weekDecision !== 'keep' && !matches.conflicts.every(({ start }) => weekDecision?.some((week) => week.start === start))) {
     return { weekConflicts: matches.conflicts }
   }
@@ -119,6 +120,8 @@ export function planImport(file: Library, stored: Stored, { decision, weekDecisi
   const created = [...collections].flatMap(([fileId, collection]) =>
     !existing.has(collection.id) && (used.has(collection.id) || !filled.has(fileId)) ? collection : [])
   const typedItems = findNewItems(file.typedItems ?? [], stored.typedItems, newId)
+    .map((item) => (item.ingredientId ? { ...item, ingredientId: own.ingredient(item.ingredientId) } : item))
+  for (const { ingredientId } of typedItems) if (ingredientId) needed.add(ingredientId)
 
   return {
     result: {

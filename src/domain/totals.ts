@@ -15,6 +15,8 @@ export type Measured = v.InferOutput<typeof MeasuredSchema>
 export interface Total extends Measured {
   /** The whole amount in another way, such as 2 cans for 30 ounces. Missing when a part of it has none. */
   equivalents?: Measured[]
+  /** The unit that someone chose to see it in, by its name. Without it, the list takes the one that reads best. */
+  shownIn?: string
 }
 
 /** Extra beyond the stated amounts, as in "plus extra for serving". */

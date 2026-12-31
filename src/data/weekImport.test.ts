@@ -14,8 +14,8 @@ import { exportCollection, exportEverything, exportPlan, exportRecipe, toBlob } 
 import { importLibrary } from './importLibrary'
 import { listMeals, moveMeal, putMeal, setMealServings } from './meals'
 import { saveRecipe } from './recipes'
-import { addTyped, checkTyped, listTyped, listWeeks, setBought, setSection, setStaple, takeOff } from './shopping'
-import { dinner, reset } from './testing'
+import { checkTyped, listTyped, listWeeks, setBought, setSection, setStaple, takeOff } from './shopping'
+import { addText, dinner, reset } from './testing'
 
 const PAST = '2026-12-14'
 const WEEK = '2026-12-28'
@@ -60,9 +60,9 @@ beforeEach(async () => {
   await putMeal(at(WEEK, 'other'), 'fruit')
   await putMeal(at(WEEK, 'other'), await get('hummus'), 2)
   await putMeal(at(NEXT, 'lunch'), 'leftovers')
-  await addTyped('Paper towels')
-  await addTyped('Milk')
-  await addTyped('Milk')
+  await addText('Paper towels')
+  await addText('Milk')
+  await addText('Milk')
   await setBought(WEEK, of('ground-beef'), true)
   await setStaple(typedKey('3 zorbs'), true)
   await setSection(typedKey('3 zorbs'), 'frozen')
@@ -202,9 +202,9 @@ test('two ingredients of a file that are one here give one item, bought only if 
 test('typed items are joined without doubles, with the own ticks and choices', async () => {
   const file = await save()
   await db.typedItems.clear()
-  await addTyped('paper  Towels')
-  await addTyped('Milk')
-  await addTyped('Soap')
+  await addText('paper  Towels')
+  await addText('Milk')
+  await addText('Soap')
   await setStaple(typedKey('3 zorbs'), false)
   expect(await run(file)).toMatchObject({ itemsAdded: 1 })
   expect((await listTyped()).map(({ text, checked }) => [text, checked]).sort()).toEqual([['Milk', false], ['Milk', false], ['Soap', false], ['paper  Towels', false]])
@@ -225,7 +225,7 @@ test('a meal that moved to another week is not taken from it', async () => {
 test('a failed import changes nothing', async () => {
   const file = await save()
   await reset()
-  await addTyped('Own')
+  await addText('Own')
   const before = await all()
   const failing = vi.spyOn(db.choices, 'bulkPut').mockRejectedValue(new Error('Full'))
   await expect(importLibrary(file)).rejects.toThrow('Full')

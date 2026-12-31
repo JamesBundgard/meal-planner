@@ -5,6 +5,7 @@ import type { Conflicts } from '../domain/recipeImport'
 import type { WeekConflict } from '../domain/weekImport'
 import { db } from './db'
 import { toStored } from './purchases'
+import { changePlanned } from './weeks'
 
 async function readStored(file: Library): Promise<Stored> {
   const recipes = await db.recipes.toArray()
@@ -17,6 +18,7 @@ async function readStored(file: Library): Promise<Stored> {
     plans: await db.plans.toArray(),
     meals: await db.meals.toArray(),
     purchases: await db.purchases.toArray(),
+    ownAmounts: await db.ownAmounts.toArray(),
     typedItems: await db.typedItems.toArray(),
     choices: await db.choices.toArray(),
   }
@@ -31,18 +33,24 @@ export async function importLibrary(
     const plan = planImport(file, await readStored(file), options)
     if (!('writes' in plan)) return plan
     const { writes, result } = plan
-    await db.ingredients.bulkPut(writes.ingredients)
-    await db.recipes.bulkPut(writes.recipes)
-    await db.recipeImages.bulkPut([...writes.images].map(([recipeId, src]) => ({ recipeId, src })))
-    await db.plans.bulkPut(writes.plans)
-    await db.collections.bulkPut(writes.collections)
-    for (const { start } of writes.weeks) {
-      await db.meals.where('date').between(start, addDays(start, 6), true, true).delete()
-      await db.purchases.where('week').equals(start).delete()
-    }
-    for (const { start, meals, purchases } of writes.weeks) {
-      await db.meals.bulkPut(meals)
-      await db.purchases.bulkPut(purchases.map((purchase) => toStored(start, purchase)))
+    await changePlanned(async () => {
+      await db.ingredients.bulkPut(writes.ingredients)
+      await db.recipes.bulkPut(writes.recipes)
+      await db.recipeImages.bulkPut([...writes.images].map(([recipeId, src]) => ({ recipeId, src })))
+      await db.plans.bulkPut(writes.plans)
+      await db.collections.bulkPut(writes.collections)
+      for (const { start } of writes.weeks) {
+        await db.meals.where('date').between(start, addDays(start, 6), true, true).delete()
+        await db.purchases.where('week').equals(start).delete()
+      }
+      for (const { start, meals, purchases } of writes.weeks) {
+        await db.meals.bulkPut(meals)
+        await db.purchases.bulkPut(purchases.map((purchase) => toStored(start, purchase)))
+      }
+    }, db.tables)
+    for (const { start, ownAmounts = [] } of writes.weeks) {
+      await db.ownAmounts.where('week').equals(start).delete()
+      await db.ownAmounts.bulkPut(ownAmounts.map((own) => toStored(start, own)))
     }
     await db.typedItems.bulkPut(writes.typedItems)
     await db.choices.bulkPut(writes.choices)

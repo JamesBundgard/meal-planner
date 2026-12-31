@@ -61,7 +61,7 @@ const makeFile = (choose: (recipes: Recipe[], plans: Plan[]) => Choice | null): 
         collections: (await db.collections.toArray()).filter(({ id }) => choice.all || [...plans, ...recipes].some(({ collectionId }) => collectionId === id)),
         plans,
         ...(choice.all && {
-          weeks: toWeeks(withNames(await db.meals.toArray(), names), (await db.purchases.toArray()).map(({ id: _, ...purchase }) => purchase)),
+          weeks: toWeeks(withNames(await db.meals.toArray(), names), (await db.purchases.toArray()).map(({ id: _, ...purchase }) => purchase), await db.ownAmounts.toArray()),
           typedItems: await db.typedItems.toArray(),
           choices: await db.choices.toArray(),
         }),

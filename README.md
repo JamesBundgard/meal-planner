@@ -42,8 +42,8 @@ Exports are JSON files in the same format, with everything they need inside. The
 
 Only **Export everything** has weeks and shopping lists, in three optional parts:
 
-- `weeks`: each week by its Monday (`start`), also past ones, with its `meals` and its `purchases`: what was bought or taken off the list. The rest of a list is worked out from the meals.
-- `typedItems`: shopping items that people typed.
+- `weeks`: each week by its Monday (`start`), also past ones, with its `meals` and its `purchases`: what was bought or taken off the list. `ownAmounts`, which can be left out, has the amounts that people changed for that week. The rest of a list is worked out from the meals.
+- `typedItems`: shopping items that people added by hand, with an `ingredientId` and an `amount` where they have those. Older files have only their `text`.
 - `choices`: whether an item without an ingredient is a staple, and its section.
 
 Importing an export straight back changes nothing. A plan's meal whose recipe was deleted is left out.
@@ -118,7 +118,7 @@ Weeks and shopping lists come after that, with a question of their own, so peopl
 
 - **A week that has nothing here** is added.
 - **A week with other meals or ticks** is replaced after a warning that names it, meals and ticks together. **Keep mine** leaves both as they are.
-- **Typed items** are added when they are not on the list yet. Those that are keep their own tick.
+- **Items added by hand** are added when they are not on the list yet. Those that are keep their own tick.
 - **Staple and section choices** are added where there is none yet.
 
 Meals and items follow their recipes and ingredients when those have another id or name here (`src/domain/weekImport.ts`). When a week needs a recipe that is not here because its plan was left out, the recipe is added too. An import is all or nothing.
@@ -154,9 +154,9 @@ In `src/domain`, `scaleLine.ts` writes a line for other servings, with the units
 
 ## Shopping list
 
-The list adds up what each week's recipes need, scaled to each meal's servings, and is worked out each time it is shown (`src/domain/shoppingList.ts`). Only decisions are stored: a purchase says how much of an item was bought in a week, or that it was taken off. An item is ticked while its purchase covers what is needed now, so it opens again when more is needed, and undoing that change brings the tick back. Each week has its own list, and past weeks are not shown. `needs.ts` says what each recipe needs of an ingredient, and `totals.ts` which units add up. A line without an ingredient is listed as typed.
+The list adds up what each week's recipes need, scaled to each meal's servings, and is worked out each time it is shown (`src/domain/shoppingList.ts`). Only decisions are stored: a purchase says how much of an item was bought in a week, or that it was taken off. An item is ticked while its purchase covers what is needed now, so it opens again when more is needed, and undoing that change brings the tick back. Each week has its own list, and past weeks are not shown. `needs.ts` says what each recipe needs of an ingredient, and `totals.ts` which units add up. A line without an ingredient is listed as typed. An amount that people change in an opened item replaces the planned one (`ownAmounts`) until the week's meals need something else (`changePlanned` in `src/data/weeks.ts`).
 
-Items are grouped by store section, in the order of `SECTIONS` in `src/domain/sections.ts`. The first rule there that fits a new ingredient's name decides, and "Store section" in an opened item overrules it from then on. Typed items join the first week on the list.
+Items are grouped by store section, in the order of `SECTIONS` in `src/domain/sections.ts`. The first rule there that fits a new ingredient's name decides, and "Store section" in an opened item overrules it from then on. Items added by hand join the first week on the list.
 
 A ticked item moves to "In the cart", folded away below its list. The trash icon there takes everything in it off the list.
 

@@ -2,18 +2,19 @@ import * as v from 'valibot'
 import { CollectionSchema, placeKey } from './collection'
 import { addDays, DaySchema, weekStart } from './dates'
 import { IngredientSchema } from './ingredient'
-import { keyText } from './itemKey'
+import { keyText, type ItemKey } from './itemKey'
 import { checkPlaces, MealSchema } from './meal'
 import { nameKey } from './names'
 import { cleanNutrition } from './nutrition'
 import { PlanSchema } from './plan'
 import { findProblem, ingredientIds, RecipeSchema } from './recipe'
-import { ItemChoiceSchema, PurchaseSchema, TypedItemSchema } from './shoppingList'
+import { ItemChoiceSchema, OwnAmountSchema, PurchaseSchema, TypedItemSchema } from './shoppingList'
 import { cleanTags } from './tags'
 import { UserError } from './userError'
 import { fromVersion2 } from './version2'
 
 const isUnique = (values: string[]) => new Set(values).size === values.length
+const hasOwnKeys = (list: { key: ItemKey }[]) => isUnique(list.map(({ key }) => keyText(key)))
 
 /** A week's meals, with what was bought for them. They belong together: ticks only make sense with their meals. */
 export const WeekSchema = v.pipe(
@@ -21,7 +22,9 @@ export const WeekSchema = v.pipe(
     /** Its Monday. */
     start: v.pipe(DaySchema, v.check((day) => weekStart(day) === day)),
     meals: v.array(MealSchema),
-    purchases: v.pipe(v.array(PurchaseSchema), v.check((list) => isUnique(list.map(({ key }) => keyText(key))))),
+    purchases: v.pipe(v.array(PurchaseSchema), v.check((list) => hasOwnKeys(list))),
+    /** Amounts that people chose in place of what the meals need. */
+    ownAmounts: v.optional(v.pipe(v.array(OwnAmountSchema), v.check((list) => hasOwnKeys(list)))),
   }),
   v.check(({ start, meals }) => meals.every(({ date }) => date >= start && date <= addDays(start, 6))),
 )

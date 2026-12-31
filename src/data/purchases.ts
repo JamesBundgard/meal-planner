@@ -1,16 +1,13 @@
-import { IngredientIndex } from '../domain/ingredientIndex'
 import { keyText, type ItemKey } from '../domain/itemKey'
-import { collectNeeds, type Purchase, type WeekNeed } from '../domain/shoppingList'
-import { db, type StoredPurchase } from './db'
-import { readWeek } from './meals'
+import type { OwnAmount, Purchase } from '../domain/shoppingList'
+import type { StoredOwnAmount, StoredPurchase } from './db'
 
 /** The same on every device, so that two that tick one item don't make two of it. */
 export const purchaseId = (week: string, key: ItemKey): string => `${week}:${keyText(key)}`
 
-export const toStored = (week: string, purchase: Purchase): StoredPurchase => ({ ...purchase, week, id: purchaseId(week, purchase.key) })
-
-/** What a week's meals need, by keyText. */
-export async function readNeedsOf(week: string): Promise<Map<string, WeekNeed>> {
-  const recipes = new Map((await db.recipes.toArray()).map((recipe) => [recipe.id, recipe]))
-  return collectNeeds(await readWeek(week), recipes, new IngredientIndex(await db.ingredients.toArray()))
+/** A decision about an item in a week, as it is stored. */
+export function toStored(week: string, decision: Purchase): StoredPurchase
+export function toStored(week: string, decision: OwnAmount): StoredOwnAmount
+export function toStored<T extends Purchase | OwnAmount>(week: string, decision: T): T & { week: string; id: string } {
+  return { ...decision, week, id: purchaseId(week, decision.key) }
 }

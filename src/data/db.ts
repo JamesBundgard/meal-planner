@@ -4,7 +4,7 @@ import type { Ingredient } from '../domain/ingredient'
 import type { Meal } from '../domain/meal'
 import type { Plan } from '../domain/plan'
 import type { Recipe } from '../domain/recipe'
-import type { ItemChoice, TypedItem, WeekPurchase } from '../domain/shoppingList'
+import type { ItemChoice, TypedItem, WeekOwnAmount, WeekPurchase } from '../domain/shoppingList'
 
 /** Kept apart from recipes so that listing recipes does not load every picture. */
 export interface RecipeImage {
@@ -15,6 +15,7 @@ export interface RecipeImage {
 
 /** See purchaseId. */
 export type StoredPurchase = WeekPurchase & { id: string }
+export type StoredOwnAmount = WeekOwnAmount & { id: string }
 
 /**
  * Data already on people's devices: add a new version() for any schema change, never edit an old one.
@@ -30,6 +31,7 @@ export class PlannerDb extends Dexie {
   purchases!: EntityTable<StoredPurchase, 'id'>
   typedItems!: EntityTable<TypedItem, 'id'>
   choices!: EntityTable<ItemChoice, 'key'>
+  ownAmounts!: EntityTable<StoredOwnAmount, 'id'>
 
   constructor(name = 'meal-planner-3') {
     super(name)
@@ -37,6 +39,7 @@ export class PlannerDb extends Dexie {
       recipes: 'id', recipeImages: 'recipeId', ingredients: 'id', collections: 'id', plans: 'id',
       meals: 'id, date', purchases: 'id, week', typedItems: 'id, createdAt', choices: 'key',
     })
+    this.version(2).stores({ ownAmounts: 'id, week' })
     this.on('populate', (change) => change.table('collections').add(SAVED))
   }
 }
