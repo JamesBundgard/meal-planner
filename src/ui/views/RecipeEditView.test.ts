@@ -118,3 +118,33 @@ test('nutrition is optional, and is typed, changed and cleared in the form', asy
   expect(page.text()).not.toContain('Nutrition')
   expect((await getRecipe(id))!.nutrition).toBeUndefined()
 })
+
+test('a rating note is added, changed and removed in the form, also without a rating', async () => {
+  const router = await open('/recipes/new')
+  await field('Name').setValue('Toast')
+  await field('Rating note').setValue(' Less butter ')
+  await submit()
+  await vi.waitFor(() => expect(page.find('.notes').exists() && page.get('.notes').text()).toBe('Less butter'))
+  const { id } = (await listRecipes())[0]!
+  expect((await getRecipe(id))!.rating).toBeUndefined()
+
+  await router.push(`/recipes/${id}/edit`)
+  await vi.waitFor(() => expect((field('Rating note').element as HTMLTextAreaElement).value).toBe('Less butter'))
+  await field('Rating note').setValue('More jam')
+  // It counts as a change that would be lost.
+  const confirm = vi.fn(() => false)
+  vi.stubGlobal('confirm', confirm)
+  await router.push('/week')
+  expect(confirm).toHaveBeenCalledOnce()
+  vi.unstubAllGlobals()
+  await submit()
+  await vi.waitFor(() => expect(page.find('.notes').exists() && page.get('.notes').text()).toBe('More jam'))
+
+  await router.push(`/recipes/${id}/edit`)
+  await vi.waitFor(() => expect(page.find('form').exists()).toBe(true))
+  await field('Rating note').setValue(' ')
+  await submit()
+  await vi.waitFor(() => expect(page.find('h1').text()).toBe('Toast'))
+  expect(page.find('.notes').exists()).toBe(false)
+  expect((await getRecipe(id))!.ratingNote).toBeUndefined()
+})

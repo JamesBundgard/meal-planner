@@ -29,6 +29,7 @@ const form = reactive({
   servings: 4 as number | '',
   activeMinutes: '' as number | '',
   rating: '' as number | '',
+  ratingNote: '',
   tags: [] as string[],
   ingredients: [] as RecipeIngredient[],
   /** What saving adds to the ingredient list. */
@@ -74,7 +75,7 @@ async function load() {
   const { name, servings, link, notes } = recipe
   original = recipe
   makes.value = Boolean(recipe.makes)
-  Object.assign(form, { name, servings, link, notes, activeMinutes: recipe.activeMinutes ?? '', rating: recipe.rating ?? '' })
+  Object.assign(form, { name, servings, link, notes, activeMinutes: recipe.activeMinutes ?? '', rating: recipe.rating ?? '', ratingNote: recipe.ratingNote ?? '' })
   form.collectionId = recipe.collectionId
   form.tags = recipe.tags
   form.ingredients = recipe.ingredients
@@ -104,6 +105,7 @@ async function save() {
         servingsMax: form.servings === original?.servings ? original.servingsMax : undefined,
         activeMinutes: form.activeMinutes === '' ? undefined : form.activeMinutes,
         rating: form.rating === '' ? undefined : form.rating,
+        ratingNote: form.ratingNote.trim() || undefined,
         tags,
         ingredients: ingredients.filter(({ text }) => text.trim()),
         steps: toSteps(form.steps),
@@ -145,6 +147,10 @@ async function save() {
         <input v-model.number="form.rating" class="field" type="number" inputmode="decimal" min="0" max="10" step="0.5" />
       </label>
     </div>
+    <label>
+      Rating note
+      <textarea v-model="form.ratingNote" class="field" rows="1" />
+    </label>
     <TagInput ref="tagInput" v-model="form.tags" :known="knownTags" />
     <IngredientRows ref="rows" v-model="form.ingredients" v-model:created="form.created" v-model:aliases="form.aliases" :known="known" />
     <label>
