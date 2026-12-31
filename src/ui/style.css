@@ -160,4 +160,6 @@ li .checked { color: var(--muted); text-decoration: line-through; }
   main { margin-left: 13rem; padding: 2rem 2.5rem; }
   dialog { margin: auto; border-radius: 1rem; }
   .toast { inset: auto 1.5rem 1.5rem auto; }
+  /* In the middle of the page's column, where people look, and not in the corner of a wide window. */
+  .toast.done { left: calc(13rem + min(44rem, 100vw - 13rem) / 2); right: auto; width: max-content; transform: translateX(-50%); }
 }
