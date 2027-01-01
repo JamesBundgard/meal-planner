@@ -6,7 +6,7 @@ A web app (PWA) for planning the week's meals and shopping for them from one lis
 
 - Phone first, and usable on a desktop. Check every page change at 360 x 780, the size of the user's phone, and at 1280 px wide: nothing may run off the screen.
 - One user, no accounts, no backend. All data stays in the browser, and leaves it only through an export.
-- The app is hosted on GitHub Pages, under `/<repository>/`. `.github/workflows/deploy.yml` publishes every push to `main`, so **don't push unless the user asks**. The repository is public: that goes for commit messages and tests too. Push only `main`, by name: other local branches are private.
+- The app is hosted on GitHub Pages, under `/<repository>/`. `.github/workflows/deploy.yml` publishes every push to `main`, so **don't push unless the user asks**. Then run `git push origin main` and stop: the user wants no checks of privacy or of the live site at that point, and no waiting for the workflow. Other local branches are private, so push only `main`, by name. The repository is public, commit messages and tests too: keep private things out while you write them.
 - Recipes, plans and pictures are personal. They never go in git, also not as examples or test data: make something up. `data/` is ignored and holds the user's files. Don't change those that are there.
 - `.env.production` holds the Google client ID for the published app. It is in git because it is public there anyway. `.env.local` has it for development and stays out of git. There is no client secret, and none may be added.
 - `page/` and `vite.page.config.ts` (the app as a page in Claude) are stopped. Don't build, extend or publish them. They don't work with the present data layout and are left out of all checks. `setAsk` and `src/ui/draft.ts` are only there for them.
@@ -34,9 +34,9 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 - The "Plans" page starts with folded collections: the user wants to choose a collection first, and then a plan. Plans show as large cards with their pictures, title and meals, not as a compact list. The user likes seeing them. The dice at the top fills the week from a random plan of any collection, like its "Use" button. It asks with the plan's name, and has no second roll: the user doesn't need one.
 - What folds has a `FoldButton` above it.
 - A tap on a meal opens its recipe. ⋮ opens what can be changed about the meal, with a small map of the week to move it.
-- The dice in the sheet for choosing a meal plans a random recipe out of those that the search and the filters leave. The message about it has a dice too, which swaps that same meal for another one out of the same search (`randomMeal.ts`), also when that is only what uses the food at home. All of those have the same chance. It never touches a meal that was removed or changed since, and goes away with the message.
+- The dice in the sheet for choosing a meal plans a random recipe out of those that the search and the filters leave. The message about it has a dice too, which swaps that same meal for another one out of the same search (`randomMeal.ts`). Each recipe has the same chance, also when the list is in order of what is at home. It never touches a meal that was removed or changed since, and goes away with the message.
 - An icon that is on or off has `aria-pressed` and gets a filled background when it is on, like the infinity sign for a staple, which the user chose. A bookmark only means saving.
-- What was just done is said with `say`, for a moment. It isn't a question and needs no tap, but it can offer one action.
+- What was just done is said with `say`, for a moment. It isn't a question and needs no tap, but it can offer one action, such as an undo (`sayWithUndo`).
 
 ## Decisions about the app
 
@@ -72,7 +72,7 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 
 **Ingredients and tags**
 - In a recipe, an ingredient is typed as one line, such as "2 cups rice, rinsed". It is read when people leave the field or press Enter: the amount before the name, and only without one there, after it ("rice 2 cups"). A number there can also belong to the name ("7-Up", "flour type 55"): see `AT_END` in `parseLine.ts` and its tests.
-- A known ingredient becomes a row: the name, the amount, a pencil. An unknown one stays a text field with a red icon, which opens `IngredientEditor`: amount, unit, trash and a filled plus on one line, then the name, preparation and substitutions. The pencil opens the same part, with a check mark. Nothing there counts until it is accepted, but saving the recipe takes in open changes to a known ingredient.
+- A known ingredient becomes a row: the name, the amount, a pencil. An unknown one stays a text field with a red icon, which opens `IngredientEditor`: amount, unit, trash and a filled plus on one line, then the name, preparation and substitutions, and an arrow that moves the row up. Correcting the line to a known ingredient closes it. The pencil opens the same part, with a check mark. Nothing there counts until it is accepted, but saving the recipe takes in open changes to a known ingredient.
 - A recipe can't be saved while a new line waits with a red icon. Lines that it already had without an ingredient show the icon, but never stop a save. New ingredients are only stored together with the recipe.
 - The recipe page shows the line's text, so `changeLine` in `editLine.ts` changes text and parts together. Accepting or saving without a change keeps a line exactly as it was.
 - A misspelled name is corrected in the line. Another word for a known ingredient stays, and becomes another name of it.
@@ -87,8 +87,8 @@ The user likes it minimalist: icons rather than words, few taps for what is done
 
 **Changes of the data layout**
 - Data in the browser needs no migration: the user imports a file again. Say so before the switch, so that they can export first.
-- Use a new Dexie `version()` or a new database. Never edit an old version, and never delete old data: `meal-planner` and `meal-planner-2` stay.
-- Reading rests while the page is hidden (`useLiveQuery.ts`). The app can be open in a tab and installed at once, with one database. A phone can freeze the hidden one in the middle of a read, which locks those tables: writes in the other one then wait, and so do all reads after them.
+- The present database is `meal-planner-3`. Use a new Dexie `version()` or a new database. Never edit an old version, and never delete old data: `meal-planner` and `meal-planner-2` stay.
+- Reading rests while the page is hidden (`useLiveQuery.ts`). The app can be open in a tab and installed at once, with one database. A phone can freeze the hidden one in the middle of a read, which locks those tables: writes in the other one then wait, and so do all reads after them. After 5 seconds without an answer, a message says to close other tabs. It also covers an update of the database that an old tab holds up.
 - What reads version 2 files is temporary: `src/domain/version2.ts`, `src/data/oldData.ts` and `LayoutNotice.vue`. Ask the user before you remove it.
 
 ## Architecture
@@ -108,6 +108,7 @@ Where the truth is:
 - **The shopping list** is not stored. `shoppingList.ts` works it out from meals, recipes and decisions: `Purchase` (bought or taken off), `OwnAmount` (changed by hand), `TypedItem` (added by hand) and `ItemChoice`. Don't store results, or they go out of date.
 - **Changes to meals and recipes** go through `changePlanned` in `src/data/weeks.ts`. It compares what the weeks need before and after, in the same transaction, and drops the changed amounts. A write that goes around it leaves wrong amounts on the list.
 - **What an import writes** is decided by `planImport`, without a database. `importLibrary` only reads what is stored and writes the outcome, in one transaction.
+- **Finding recipes** is `recipeSearch.ts` in `src/ui`, for the recipe list, the sheet for a meal and the dice. What is at home is ranked by `rankByHome` in `src/domain/home.ts`.
 - **Units** are one table in `units.ts`. `parseAmount` reads amounts, and `ui/formatAmounts.ts` writes them.
 - **Keys of shopping items** are the union `ItemKey`. Only `keyText` turns one into text.
 
@@ -120,7 +121,7 @@ Where the truth is:
 - `Amount.unit` is text and not a union, because of units such as "15-ounce can".
 - `Substitution.amount` isn't used yet. It belongs to the layout that the user approved, so keep it.
 - An answer to an import question lists what people saw. If the data has changed since, the import asks again.
-- Dates are local days as `YYYY-MM-DD` text, so no time zone can shift them. Use the functions in `dates.ts`.
+- Dates are local days as `YYYY-MM-DD` text, so no time zone can shift them. Use the functions in `dates.ts`, and `useToday` for a page where today matters: it changes at midnight.
 - Pictures have their own table, so that lists of recipes load fast.
 
 ## Working on it

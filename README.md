@@ -2,12 +2,19 @@
 
 A phone-first web app for planning the week's meals and shopping from one list. It installs to the home screen, works offline and has no backend: all data stays in the browser, unless people export it.
 
+## What it does
+
+- **Week**: the meals of a week, by day. Each is a recipe or plain text. A week can be saved as a plan, and filled from one.
+- **Recipes**: all recipes, with a search and filters, and under ⋮ the collections, the ingredients, import and export.
+- **Shopping**: a list for each week, worked out from its meals, plus items added by hand.
+- **Home**: the food at home, which recipes can be chosen by.
+
 ## Run it
 
 Needs Node.js 22.12 or newer.
 
 ```sh
-npm install
+npm ci
 npm run dev       # local development
 npm test          # tests
 npm run lint      # ESLint, also for which folder may use which
@@ -113,9 +120,9 @@ What an import does when a name is already in use, ignoring case and extra space
 - **A recipe with the same name from elsewhere** is shared when it is identical. Otherwise the new one is added as "Recipe name (Plan name)".
 - **A recipe that no plan in the file uses**, such as one from its own export, is added when it is new. One with the id or else the name of a stored recipe is a new version of it, and replaces it after a warning. The stored recipe keeps its id, so weeks and plans still show it.
 
-There is one warning about recipes and plans for each file. **Overwrite** replaces what it lists, **Keep mine** adds only what is new, and **Cancel** imports nothing.
+There is one warning about recipes and plans for each file. **Overwrite** replaces what it lists, **Keep mine**, where that is possible, adds only what is new, and **Cancel** imports nothing.
 
-Weeks and shopping lists come after that, with a question of their own, so people can take new recipes and still keep their week. A file without these parts leaves them alone.
+Weeks and shopping lists come after that, and then the food at home, each with a question of their own, so people can take new recipes and still keep their week. A file without these parts leaves them alone.
 
 - **A week that has nothing here** is added.
 - **A week with other meals or ticks** is replaced after a warning that names it, meals and ticks together. **Keep mine** leaves both as they are.
@@ -125,7 +132,7 @@ Weeks and shopping lists come after that, with a question of their own, so peopl
 
 Meals and items follow their recipes and ingredients when those have another id or name here (`src/domain/weekImport.ts`). When a week needs a recipe that is not here because its plan was left out, the recipe is added too. An import is all or nothing.
 
-The bookmark on the Week page saves the week on screen in "Saved", with its typed meals and servings. **Plans** on the Week page shows the collections with their plans, to use one for that week. Using a plan replaces the breakfasts, lunches and dinners that it has too, after a warning. Its other meals are added to those of the day, except ones that are already there.
+The bookmark on the Week page saves the week on screen in "Saved", with its typed meals and servings. **Plans** on the Week page shows the collections with their plans, to use one for that week, and a dice that uses a random one. Using a plan replaces the breakfasts, lunches and dinners that it has too, after a warning. Its other meals are added to those of the day, except ones that are already there.
 
 ### Collections
 
@@ -148,11 +155,11 @@ The published app takes the ID from `.env.production`, which is in git: the ID i
 
 ## Tags
 
-A recipe's tags are free text, such as "Main", "Chicken" or "No Meat". Every word gets a capital, and other letters stay as typed. Tags that differ only in case are the same, and the spelling in use wins (`src/domain/tags.ts`). People add them when they edit a recipe, or they come with an import. Nothing else adds or changes them. The search on the Recipes page and the one for a meal show recipes that have all of the chosen tags.
+A recipe's tags are free text, such as "Main", "Chicken" or "No Meat". Every word gets a capital, and other letters stay as typed. Tags that differ only in case are the same, and the spelling in use wins (`src/domain/tags.ts`). People add them when they edit a recipe, or they come with an import. Nothing else adds or changes them. The search on the Recipes page and the one for a meal show recipes that have all of the chosen tags. They can also filter by collection and by [what is at home](#food-at-home).
 
 ## Ingredients
 
-In `src/domain`, `scaleLine.ts` writes a line for other servings, with the units of the shopping list. `parseLine.ts` reads a typed line into an ingredient's name, an amount, the same amount in another way, and the preparation. `shop.ts` reads what the preparation means in the shop. `units.ts` has the one table of units. `ingredientIndex.ts` finds the name in the ingredient list, also by its other names. A line that fits nothing is marked, and people pick or add its ingredient. An ingredient's page, from **Ingredients** under ⋮ on the Recipes page, renames, merges and deletes it, and holds its store section and whether it is a staple.
+In `src/domain`, `scaleLine.ts` writes a line for other servings, with the units of the shopping list. `parseLine.ts` reads a typed line into an ingredient's name, an amount, the same amount in another way, and the preparation. `shop.ts` reads what the preparation means in the shop. `units.ts` has the one table of units. `ingredientIndex.ts` finds the name in the ingredient list, also by its other names. A line that fits nothing is marked, and people correct its text or add the ingredient (`IngredientRows.vue` and `IngredientEditor.vue` in `src/ui/components`). An ingredient's page, from **Ingredients** under ⋮ on the Recipes page, renames, merges and deletes it, and holds its store section and whether it is a staple.
 
 ## Shopping list
 
@@ -162,7 +169,7 @@ Items are grouped by store section, in the order of `SECTIONS` in `src/domain/se
 
 A ticked item moves to "In the cart", folded away below its list. The home icon there takes everything in it off the list and puts it in Home, with today's date and the amounts shown (`moveToHome` in `src/data/home.ts`). A small home icon in a row says that some of it is at home already.
 
-The arrow on an item opens the recipes that use it, their substitutions, the same amount in another way when every recipe gives one, and the amount in metric or US units. These come from the recipes and meals as they are now.
+The arrow on an item opens its amount and unit, whether it is a staple, and the trash. Below are the recipes that use it, their substitutions, the same amount in another way when every recipe gives one, and the amount in metric or US units. These come from the recipes and meals as they are now.
 
 ## Food at home
 
