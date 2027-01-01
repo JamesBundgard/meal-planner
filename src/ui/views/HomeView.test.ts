@@ -82,6 +82,24 @@ test('adding what is there says so and replaces it, and an undo brings it back',
   expect(await db.home.toArray()).toEqual(before)
 })
 
+test('what to use first is at the top of its section, and a row only moves once it is closed', async () => {
+  const day = (days: number) => addDays(today, days)
+  await db.ingredients.bulkPut(LIST.map((ingredient) => ({ ...ingredient, section: ingredient.id === 'milk' ? 'dairy' : 'produce' })))
+  // Produce without a date counts as good for a week.
+  await addHome({ ingredientId: 'rice' }, { expires: day(5) }, today)
+  await addHome({ ingredientId: 'leeks' }, {}, day(-3))
+  await addHome({ ingredientId: 'shallots' }, { expires: day(-2) }, today)
+  await addHome({ ingredientId: 'zorb' }, {}, day(-2))
+  await addHome({ ingredientId: 'milk' }, { expires: day(-9) }, today)
+  const { press } = await open('/home')
+  await expectRows(['Shallots Expired', 'Leeks Added', 'Rice Expires', 'Zorb Added', 'Milk Expired'])
+  await press('Zorb')
+  await field('Expires').setValue(day(-4))
+  await expectRows(['Shallots Expired', 'Leeks Added', 'Rice Expires', 'Zorb Expired', 'Milk Expired'])
+  await press('Zorb')
+  await expectRows(['Zorb Expired', 'Shallots Expired', 'Leeks Added', 'Rice Expires', 'Milk Expired'])
+})
+
 test('an open row changes the amount, the dates and the section, and the trash can be undone', async () => {
   await addHome({ ingredientId: 'rice' }, { amount: { quantity: 2, unit: 'cup' } }, today)
   await addHome({ ingredientId: 'zorb' }, {}, today)

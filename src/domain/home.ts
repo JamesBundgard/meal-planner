@@ -40,19 +40,22 @@ export function freshnessOf({ expires }: Pick<HomeItem, 'expires'>, today: strin
   return left < 0 ? 'expired' : left <= SOON ? 'soon' : 'fine'
 }
 
-/** How many days food usually keeps. It only helps to order recipes, and never shows as an expiration date. */
+/** How many days food usually keeps. It only helps to order food and recipes, and never shows as an expiration date. */
 const SHELF_LIFE: Record<Section, number> = {
   prepared: 4, produce: 7, seafood: 2, deli: 14, bread: 5, meat: 3, dry: 365, dairy: 14, frozen: 90, other: 30,
 }
+
+/** The day to use an item by: its expiration date, or else a guess from its store section. */
+export const useByDay = ({ added, expires }: Pick<HomeItem, 'added' | 'expires'>, section: Section): string => expires ?? addDays(added, SHELF_LIFE[section])
 
 /** Beyond this many days, more time makes no difference. */
 const SPAN = 30
 const share = (days: number) => Math.min(Math.max(days, 0), SPAN) / SPAN
 
 /** How much an item wants to be used, from 0 to 1. Time since it was bought counts a little more than time until it expires. */
-export function urgencyOf({ added, expires }: HomeItem, section: Section, today: string): number {
-  const left = daysBetween(today, expires ?? addDays(added, SHELF_LIFE[section]))
-  return 0.6 * share(daysBetween(added, today)) + 0.4 * (1 - share(left))
+export function urgencyOf(item: HomeItem, section: Section, today: string): number {
+  const left = daysBetween(today, useByDay(item, section))
+  return 0.6 * share(daysBetween(item.added, today)) + 0.4 * (1 - share(left))
 }
 
 /** What is at home, by the ingredient's id, with the list of ingredients. */

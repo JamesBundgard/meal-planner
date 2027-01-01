@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { addDays, daysBetween } from './dates'
-import { freshnessOf, joinHome, matchHome, rankByHome, urgencyOf, type AtHome, type HomeItem } from './home'
+import { freshnessOf, joinHome, matchHome, rankByHome, urgencyOf, useByDay, type AtHome, type HomeItem } from './home'
 import { makeIngredient } from './ingredient'
 import { IngredientIndex, readEntries, readSubstitution } from './ingredientIndex'
 import type { Section } from './sections'
@@ -55,6 +55,12 @@ test('without an expiration date, the store section says how long food keeps', (
     [...['seafood', 'meat', 'prepared', 'bread', 'produce', 'dairy', 'frozen'].map((section) => urgency(section as Section))].sort((a, b) => b - a))
   expect(urgency('dry')).toBe(0)
   expect(urgencyOf(item('x', TODAY, addDays(TODAY, 30)), 'seafood', TODAY)).toBe(0)
+})
+
+test('an expiration date comes before the guess of the store section', () => {
+  expect(useByDay(item('cod', '2026-12-30'), 'seafood')).toBe('2027-01-01')
+  expect(useByDay(item('cod', '2026-12-30', '2026-12-31'), 'seafood')).toBe('2026-12-31')
+  expect(useByDay(item('cod', '2026-12-30', '2028-02-01'), 'seafood')).toBe('2028-02-01')
 })
 
 test('counts each ingredient once, without staples and water', () => {

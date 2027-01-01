@@ -4,7 +4,8 @@ import AddItemSheet from '../components/AddItemSheet.vue'
 import HomeRow from '../components/HomeRow.vue'
 import IconButton from '../components/IconButton.vue'
 import TopBar from '../components/TopBar.vue'
-import { listHome } from '../../data/home'
+import { listHome, type ListedHome } from '../../data/home'
+import { useByDay } from '../../domain/home'
 import { SECTIONS, type Section } from '../../domain/sections'
 import { useLiveQuery } from '../useLiveQuery'
 import { useToday } from '../useToday'
@@ -12,17 +13,26 @@ import { useToday } from '../useToday'
 const items = useLiveQuery(listHome)
 const today = useToday()
 const isAdding = ref(false)
-/** Items with their details open, and their section then. They only move once those close, not under people's hands. */
-const opened = reactive(new Map<string, Section>())
+/** Where an item is in the list. */
+interface Spot { section: Section; useBy: string }
+/** Items with their details open, and their spot then. They only move once those close, not under people's hands. */
+const opened = reactive(new Map<string, Spot>())
+const spotOf = (item: ListedHome): Spot => ({ section: item.section, useBy: useByDay(item, item.section) })
+/** What to use first is at the top of its section. The items come by name, which settles ties. */
+const placed = computed(() =>
+  (items.value ?? [])
+    .map((item) => ({ item, ...(opened.get(item.ingredientId) ?? spotOf(item)) }))
+    .sort((a, b) => (a.useBy < b.useBy ? -1 : a.useBy > b.useBy ? 1 : 0)),
+)
 const groups = computed(() =>
   SECTIONS
-    .map(({ id, title }) => ({ id, title, items: (items.value ?? []).filter((item) => (opened.get(item.ingredientId) ?? item.section) === id) }))
+    .map(({ id, title }) => ({ id, title, items: placed.value.filter(({ section }) => section === id).map(({ item }) => item) }))
     .filter((group) => group.items.length),
 )
 
-function setOpen(id: string, isOpen: boolean, section: Section) {
-  if (isOpen) opened.set(id, section)
-  else opened.delete(id)
+function setOpen(item: ListedHome, isOpen: boolean) {
+  if (isOpen) opened.set(item.ingredientId, spotOf(item))
+  else opened.delete(item.ingredientId)
 }
 </script>
 
@@ -33,7 +43,7 @@ function setOpen(id: string, isOpen: boolean, section: Section) {
   <template v-for="group in groups" :key="group.id">
     <h2 class="group">{{ group.title }}</h2>
     <ul>
-      <HomeRow v-for="item in group.items" :key="item.ingredientId" :item="item" :today="today" @open="(isOpen) => setOpen(item.ingredientId, isOpen, group.id)" />
+      <HomeRow v-for="item in group.items" :key="item.ingredientId" :item="item" :today="today" @open="(isOpen) => setOpen(item, isOpen)" />
     </ul>
   </template>
   <p v-if="items && !items.length" class="empty">

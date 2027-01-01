@@ -17,7 +17,8 @@ test('a new ingredient is found the next time, also in another spelling', async 
   expect(await addItem({ name: ' dish  soap ', section: 'other' }, { quantity: 2, unit: 'bottle' })).toBe('Dish soap')
   await addItem({ name: 'Dish Soaps', section: 'dry' })
   expect(await db.ingredients.toArray()).toMatchObject([{ id: 'dish-soap', name: 'Dish soap', section: 'other' }])
-  expect(await shown()).toEqual(['Dish soap 2 bottles', 'Dish soap'])
+  // Both can be from the same millisecond, so their order is not certain.
+  expect((await shown()).sort()).toEqual(['Dish soap', 'Dish soap 2 bottles'])
   await expect(addItem({ ingredientId: 'gone' })).rejects.toThrow('no longer exists')
   await expect(addItem({ name: ' ', section: 'other' })).rejects.toThrow()
   expect(await db.ingredients.count()).toBe(1)

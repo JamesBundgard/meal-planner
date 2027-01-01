@@ -166,7 +166,7 @@ The arrow on an item opens the recipes that use it, their substitutions, the sam
 
 ## Food at home
 
-**Home** has one entry for each ingredient. Buying or adding it again replaces the entry, and nothing is ever taken off or subtracted by itself.
+**Home** has one entry for each ingredient. Buying or adding it again replaces the entry, and nothing is ever taken off or subtracted by itself. Each store section starts with what to use first: by expiration date, or without one by the usual number of days below.
 
 The home icon in front of the recipe filters finds recipes that use what is there (`src/domain/home.ts`). It counts different ingredients without staples and water, and a listed substitution counts for the ingredient that it replaces. The order is:
 
