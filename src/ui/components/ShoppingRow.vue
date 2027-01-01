@@ -23,19 +23,15 @@ async function change(event: Event) {
 <template>
   <li>
     <div class="item">
-      <button
-        type="button" class="icon-button open" :aria-label="`Details for ${title}`"
-        :aria-expanded="open" :aria-controls="open ? detailsId : undefined" @click="open = !open"
-      >
+      <button type="button" class="opener" :class="{ checked }" :aria-expanded="open" :aria-controls="open ? detailsId : undefined" @click="open = !open">
         <AppIcon name="next" />
-      </button>
-      <label :class="{ checked }">
         <span class="name">{{ title }}</span>
         <span v-if="atHome" class="at-home" title="You have this at home"><AppIcon name="home" /><span class="spoken">You have this at home</span></span>
         <span v-if="byHand" class="by-hand" title="Added by hand"><AppIcon name="byHand" /><span class="spoken">added by hand</span></span>
         <span v-if="amount" class="amount">{{ amount }}</span>
-        <input type="checkbox" :checked="checked" @change="change" />
-      </label>
+      </button>
+      <!-- Only this ticks the item. The label makes the place to press larger than the box. -->
+      <label><input type="checkbox" :aria-label="title" :checked="checked" @change="change" /></label>
     </div>
     <div v-if="open" :id="detailsId" class="details"><slot /></div>
   </li>

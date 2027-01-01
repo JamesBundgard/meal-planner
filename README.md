@@ -169,7 +169,7 @@ Items are grouped by store section, in the order of `SECTIONS` in `src/domain/se
 
 A ticked item moves to "In the cart", folded away below its list. The home icon there takes everything in it off the list and puts it in Home, with today's date and the amounts shown (`moveToHome` in `src/data/home.ts`). A small home icon in a row says that some of it is at home already.
 
-The arrow on an item opens its amount and unit, whether it is a staple, and the trash. Below are the recipes that use it, their substitutions, the same amount in another way when every recipe gives one, and the amount in metric or US units. These come from the recipes and meals as they are now.
+Pressing an item opens its amount and unit, whether it is a staple, and the trash. Below are the recipes that use it, their substitutions, the same amount in another way when every recipe gives one, and the amount in metric or US units. Only the checkbox ticks the item. These come from the recipes and meals as they are now.
 
 ## Food at home
 

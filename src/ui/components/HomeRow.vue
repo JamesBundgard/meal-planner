@@ -41,7 +41,7 @@ const remove = ({ name } = props.item) => act(async () => sayWithUndo(`Removed $
 
 <template>
   <li>
-    <button type="button" class="food" :aria-expanded="open" :aria-controls="open ? detailsId : undefined" @click="open = !open">
+    <button type="button" class="opener" :aria-expanded="open" :aria-controls="open ? detailsId : undefined" @click="open = !open">
       <AppIcon name="next" />
       <span class="name">{{ item.name }}</span>
       <span v-if="amount" class="amount">{{ amount }}</span>
@@ -69,17 +69,11 @@ const remove = ({ name } = props.item) => act(async () => sayWithUndo(`Removed $
 </template>
 
 <style scoped>
-.food { display: flex; align-items: center; gap: 0.625rem; width: 100%; min-height: 3.25rem; padding: 0.5rem 0.25rem 0.5rem 0.75rem; border: 0; border-radius: 0; background: none; color: inherit; font-weight: 400; text-align: left; }
-.food > .icon { width: 1.25rem; color: var(--accent); }
-.food[aria-expanded='true'] > .icon { transform: rotate(90deg); }
-.name { flex: 1; }
-.amount { flex: 0 1 auto; max-width: 35%; font-weight: 600; text-align: right; }
 .date { flex: none; display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.25rem; min-width: 4.5rem; color: var(--muted); font-size: 0.875rem; }
 .date .icon { width: 1rem; }
 .soon { color: var(--warning); font-weight: 600; }
 .expired { color: light-dark(#a12b1c, #ff9d8f); font-weight: 600; }
 .controls { display: flex; align-items: flex-start; }
-.amounts { flex: 1; display: grid; gap: 0.5rem; min-width: 0; }
 .day { gap: 0.5rem; min-height: 0; margin-top: 0.5rem; padding: 0; color: var(--muted); font-size: 0.875rem; font-weight: 600; cursor: auto; }
 .day .icon { width: 1.25rem; }
 /* The fields start where that of the store section does, and leave room for the cross. */

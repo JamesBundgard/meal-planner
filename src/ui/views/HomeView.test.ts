@@ -36,7 +36,7 @@ afterEach(() => {
   screen.page.unmount()
 })
 
-const rows = () => screen.page.findAll('.food').map((row) => [row.get('.name').text(), row.find('.amount').exists() ? row.get('.amount').text() : '', row.get('.date .spoken').text().split(' ')[0]].filter(Boolean).join(' '))
+const rows = () => screen.page.findAll('.opener').map((row) => [row.get('.name').text(), row.find('.amount').exists() ? row.get('.amount').text() : '', row.get('.date .spoken').text().split(' ')[0]].filter(Boolean).join(' '))
 const expectRows = (expected: string[]) => vi.waitFor(() => expect(rows()).toEqual(expected))
 const said = (text: string) => vi.waitFor(() => expect(screen.page.get('.toast.done').text()).toBe(text))
 const field = (label: string, root = 'main') => screen.page.get(root).findAll('label').find((found) => found.text().startsWith(label))!.get<HTMLInputElement>('input, select')

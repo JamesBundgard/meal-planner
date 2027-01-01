@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import 'fake-indexeddb/auto'
-import { mount } from '@vue/test-utils'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 import { db } from '../../data/db'
@@ -46,6 +46,32 @@ test('a tick that could not be stored goes back, with a message until people go 
   await (await vi.waitFor(() => page.get('input[type=checkbox]'))).setValue(true)
   await vi.waitFor(async () => expect((await db.typedItems.toArray())[0]!.checked).toBe(true))
   await vi.waitFor(() => expect(page.get<HTMLInputElement>('input[type=checkbox]').element.checked).toBe(true))
+})
+
+test('pressing an item opens and closes its details, and only the checkbox ticks it', async () => {
+  for (const text of ['Milk', 'Eggs']) await addText(text)
+  const { page, press, expectList } = await openApp('/shopping')
+  await expectList(['Eggs', 'Milk'])
+  const row = () => page.findAll('main .item').find((found) => found.text().includes('Milk'))!
+  const isOpen = () => row().get('button').attributes('aria-expanded')
+  await row().get('.name').trigger('click')
+  expect(isOpen()).toBe('true')
+  await expectList(['Eggs', 'Milk'])
+  await row().get('.name').trigger('click')
+  expect(isOpen()).toBe('false')
+
+  const box = row().get('input')
+  expect(box.attributes('aria-label')).toBe('Milk')
+  await box.trigger('click')
+  await expectList(['Eggs', 'Milk ✓'])
+  expect(isOpen()).toBe('false')
+  // The same goes for the cart.
+  await vi.waitFor(() => expect(page.find('.cart').exists()).toBe(true), 3000)
+  await press('In the cart')
+  await row().get('.name').trigger('click')
+  expect(isOpen()).toBe('true')
+  await expectList(['Eggs', 'Milk ✓'])
+  page.unmount()
 })
 
 test('a ticked item opens again when more servings need more of it, and the tick returns when that is undone', async () => {
@@ -150,6 +176,10 @@ const field = (page: Page, label: string) => vi.waitFor(() => {
 const valueOf = (page: Page, label: string) => (find(page, label).element as HTMLInputElement).value
 const rowsIn = (page: Page) => page.findAll('dialog li').map((row) => row.text())
 
+/** Presses the row of an item. What is open in it has buttons that start with the same name. */
+const pressRow = (page: VueWrapper, name: string) =>
+  vi.waitFor(() => page.findAll('main .opener').find((row) => row.get('.name').text() === name)!.trigger('click'))
+
 test('the plus finds an ingredient, with the unit that recipes use, and adds it next to the planned one', async () => {
   await planPilaf()
   const { page, press, expectList } = await openApp('/shopping')
@@ -203,7 +233,7 @@ test('amount and unit change in the open row until the plan changes, and items a
   await planPilaf()
   await addItem({ ingredientId: 'brown-rice' }, { quantity: 1, unit: 'bag' })
   const { page, press, expectList } = await openApp('/shopping')
-  await press('Details for Rice')
+  await pressRow(page, 'Rice')
   await press('More Rice')
   await press('More Rice')
   await expectList(['Brown rice 1 bag', 'Rice 2½ cups', 'Salt'])
@@ -217,8 +247,8 @@ test('amount and unit change in the open row until the plan changes, and items a
   // What is no amount changes nothing.
   await find(page, 'Amount of Rice').setValue('some')
   expect(valueOf(page, 'Amount of Rice')).toBe('4')
-  await press('Details for Rice')
-  await press('Details for Brown rice')
+  await pressRow(page, 'Rice')
+  await pressRow(page, 'Brown rice')
   await press('More Brown rice')
   await expectList(['Brown rice 2 bags', 'Rice 4 tbsp', 'Salt'])
 
@@ -235,7 +265,7 @@ test('amount and unit change in the open row until the plan changes, and items a
 test('an empty amount brings back the planned one', async () => {
   await planPilaf()
   const { page, press, expectList } = await openApp('/shopping')
-  await press('Details for Rice')
+  await pressRow(page, 'Rice')
   await (await field(page, 'Amount of Rice')).setValue('')
   await vi.waitFor(() => expect(valueOf(page, 'Amount of Rice')).toBe('2'))
   await press('More Rice')
@@ -250,13 +280,13 @@ test('the staple icon shows its state, and the item moves once its row closes', 
   const { page, press, expectList } = await openApp('/shopping')
   const groups = () => page.findAll('main .group').map((group) => group.text())
   await expectList(['Rice 2 cups', 'Salt'])
-  await press('Details for Rice')
+  await pressRow(page, 'Rice')
   const pressed = () => page.get('.details [aria-pressed]').attributes()
   await vi.waitFor(() => expect(pressed()).toMatchObject({ 'aria-pressed': 'false', 'aria-label': 'Rice: not a staple' }))
   await press('Rice: not a staple')
   await vi.waitFor(() => expect(pressed()).toMatchObject({ 'aria-pressed': 'true', 'aria-label': 'Rice: a staple' }))
   expect(groups()).toEqual(['Dry goods', 'Staples to check at home'])
-  await press('Details for Rice')
+  await pressRow(page, 'Rice')
   await vi.waitFor(() => expect(groups()).toEqual(['Staples to check at home']))
   await expectList(['Rice', 'Salt'])
   page.unmount()
@@ -267,7 +297,7 @@ test('amounts that don’t add up each have a line, and the trash takes an item 
   await addItem({ ingredientId: 'salt' })
   const { page, press, expectList } = await openApp('/shopping')
   await expectList(['Rice 2 cups + 1 lb', 'Salt'])
-  await press('Details for Rice')
+  await pressRow(page, 'Rice')
   await vi.waitFor(() => expect(page.findAll('.amount-control')).toHaveLength(2))
   await press('More Rice')
   await expectList(['Rice 2 cups + 1¼ lb', 'Salt'])
@@ -275,7 +305,7 @@ test('amounts that don’t add up each have a line, and the trash takes an item 
   await expectList(['Rice 1¼ lb', 'Salt'])
   await press('Remove Rice')
   await expectList(['Salt'])
-  await press('Details for Salt')
+  await pressRow(page, 'Salt')
   await press('Remove Salt')
   await expectList([])
   await press('Show 1 removed item')
