@@ -29,6 +29,7 @@ beforeEach(async () => {
 afterEach(() => {
   screen.page.unmount()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 test('servings changed in the sheet of a meal reach the shopping list', async () => {
@@ -111,6 +112,43 @@ test('a plan replaces the meals of the week only after a yes', async () => {
   await screen.expectDay(1, ['Curry, dinner'])
   await press('Shopping')
   await screen.expectList(['Rice 4 cups'])
+})
+
+test('the dice uses a random plan out of all collections for the week that the page is for', async () => {
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.99)
+  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true)
+  vi.stubGlobal('confirm', confirm)
+  const dice = () => screen.page.get<HTMLButtonElement>('[aria-label="Use a random plan"]').element
+  const next = addDays(monday, 7)
+  await putMeal({ date: next, slot: 'dinner' }, 'Pizza')
+  await open('/week')
+  await press('Next week')
+  await vi.waitFor(() => expect(screen.page.get('h1').text()).toBe('Next week'))
+  await press('Plans')
+  await vi.waitFor(() => expect(screen.page.get('main').text()).toContain('No plans yet'))
+  expect(dice().disabled).toBe(true)
+
+  await db.collections.put({ id: 'zz', name: 'Zz Book' })
+  const plan = { overview: '', collectionId: 'saved' }
+  await db.plans.bulkPut([
+    { ...plan, id: 'a', name: 'Easy days', meals: [dinner(0, 'pilaf', { servings: 8 })] },
+    { ...plan, id: 'b', name: 'Lazy days', collectionId: 'zz', meals: [{ kind: 'text', day: 0, slot: 'dinner', title: 'Takeout' }] },
+    // Neither of these would put anything in the week.
+    { ...plan, id: 'c', name: 'Zero', collectionId: 'zz', meals: [] },
+    { ...plan, id: 'd', name: 'Zilch', collectionId: 'zz', meals: [dinner(0, 'deleted')] },
+  ])
+  await vi.waitFor(() => expect(dice().disabled).toBe(false))
+  await press('Use a random plan')
+  await vi.waitFor(() => expect(confirm).toHaveBeenCalledWith('Use “Lazy days” and replace these meals of the week? Pizza'))
+  await vi.waitFor(async () => expect(await listMeals(next)).toMatchObject([{ title: 'Pizza' }]))
+  expect(screen.page.find('.toast').exists()).toBe(false)
+
+  random.mockReturnValue(0)
+  await press('Use a random plan')
+  await vi.waitFor(() => expect(confirm).toHaveBeenLastCalledWith('Use “Easy days” and replace these meals of the week? Pizza'))
+  await vi.waitFor(() => expect(screen.page.get('h1').text()).toBe('Next week'))
+  await screen.expectDay(0, ['Pilaf, dinner, serves 8'])
+  expect(screen.page.get('.toast.done').text()).toBe('Used the plan “Easy days”.')
 })
 
 test('a week saved as a plan fills another week', async () => {
